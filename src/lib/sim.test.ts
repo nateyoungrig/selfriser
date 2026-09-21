@@ -47,9 +47,9 @@ describe('sim', () => {
   const level = rig.towers.map(() => 60)
   const idx = (id: string) => rig.towers.findIndex((t) => t.id === id)
 
-  it('one second at ~8 fpm moves ~1.6 inches', () => {
+  it('one second at ~9 fpm moves ~1.75 inches', () => {
     const h = step(model, level, 1, 1)
-    h.forEach((v) => { expect(v - 60).toBeGreaterThan(1.4); expect(v - 60).toBeLessThan(1.7) })
+    h.forEach((v) => { expect(v - 60).toBeGreaterThan(1.6); expect(v - 60).toBeLessThan(1.9) })
   })
 
   it('going up 10 ft the heavy downstage towers fall behind', () => {

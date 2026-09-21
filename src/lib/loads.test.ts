@@ -40,10 +40,11 @@ describe('towerLoads', () => {
     for (let n = 1; n <= 6; n++) expect(r.towerLb[idx(`DS${n}`)]).toBeGreaterThan(r.towerLb[idx(`US${n}`)])
   })
 
-  it('band fit lands on 8-16 kips and overrides win', () => {
+  it('band fit lands on the rig band, overrides win, and nobody starts above 85% of winch rating', () => {
     const r = towerLoads(rig, { towerLb: { US1: 9500 } })
     const others = r.towerLb.filter((_, i) => i !== idx('US1'))
-    expect(Math.max(...r.towerLb)).toBeCloseTo(16000, 6)
+    expect(Math.max(...r.towerLb)).toBeCloseTo(rig.loadBandKips![1] * 1000, 6)
+    expect(Math.max(...r.towerLb) / (rig.winch.ratedLinePullLb * rig.winch.partsOfLine)).toBeLessThanOrEqual(0.85)
     expect(Math.min(...others)).toBeGreaterThanOrEqual(8000 - 1e-6)
     expect(r.towerLb[idx('US1')]).toBe(9500)
   })

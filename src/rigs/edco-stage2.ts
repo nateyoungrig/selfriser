@@ -56,12 +56,13 @@ export const edcoStage2: Rig = {
     { id: 'pa-sr', label: 'SR cantilever / PA', x: 0, y: ROOF_Y1, lbs: 4000 },
     { id: 'pa-sl', label: 'SL cantilever / PA', x: GRID_X1, y: ROOF_Y1, lbs: 4000 },
   ],
-  // Per Nate: built out, each tower is asked to hold 8-16 kips.
-  loadBandKips: [8, 16],
+  // Per Nate: towers were quoted at 8-16 kips, but no winch should start above 85% of its rating
+  // (4 ton x 2 parts = 16 kips), so the heavy end of the band is held to 13.5 kips (84%).
+  loadBandKips: [8, 13.5],
   couplingLbPerIn: 300,
   winch: {
     // "4 Ton Pulley Winch" (Sht 3 parts list). Line speed, motor and drum numbers ASSUMED.
-    lineFpmNoLoad: 16,
+    lineFpmNoLoad: 18,
     partsOfLine: 2,
     ratedLinePullLb: 8000,
     ratedSlip: 0.04,

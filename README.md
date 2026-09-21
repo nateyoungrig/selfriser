@@ -70,7 +70,8 @@ Fixed-speed 3-phase winches all get the same "go", but they don't turn the same 
   down); one riding low sheds it.
 - **Tower loads** - truss, roof and point loads are spread to towers with shape functions that keep
   force and moment equilibrium, so the 25 ft downstage cantilever and offstage wings lever weight
-  onto the right towers. The pattern is then pinned to the known 8-16 kip range. Per-tower overrides
+  onto the right towers. The pattern is then pinned to a known range (8-13.5 kips here, so the
+  heaviest winch starts at 84% of its 16 kip rating). Per-tower overrides
   win if you have engineering reactions or load cells.
 
 Everything marked ASSUMED in the rig file (line
