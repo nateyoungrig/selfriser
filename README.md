@@ -88,13 +88,20 @@ or a 6×2 grid.
 npm install
 npm run dev        # http://localhost:5173, also on your LAN
 npm test           # math: units, level, loads, winch, sim, calibration
-npm run build      # static site in dist/
+npm run build      # static site in dist/selfriser/
 ```
 
-### Getting it on a phone
+### Live: https://pickplayground.com/selfriser/
 
-`dist/` is a static, installable PWA: once loaded it works with no signal, and the log lives on the
-device. Offline mode needs HTTPS, so host `dist/` on any static host (Netlify, Cloudflare Pages,
-GitHub Pages) and "Add to Home Screen". Over plain LAN (`npm run dev`) it works but won't cache.
+Open it on the phone once with signal and "Add to Home Screen". After that it is an installed,
+offline app, and the log lives on the device.
+
+```
+npm run deploy     # build + push to Cloudflare (wrangler must be logged in)
+```
+
+It runs as its own static-assets Worker (`wrangler.toml`) routed at `pickplayground.com/selfriser*`,
+separate from the marketing site's Pages project, so uploading the site never removes it. Pages are
+sent with `noindex`; the URL is unlisted but public - anyone with the link can open it.
 
 Vendor drawings (`*.pdf`) are gitignored on purpose.

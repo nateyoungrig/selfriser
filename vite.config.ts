@@ -4,6 +4,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   base: './',
+  // Served from pickplayground.com/selfriser/, so the build lands in a matching folder.
+  build: { outDir: 'dist/selfriser', emptyOutDir: true },
   plugins: [
     react(),
     VitePWA({
