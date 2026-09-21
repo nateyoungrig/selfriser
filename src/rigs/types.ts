@@ -1,0 +1,88 @@
+// A rig is pure data: everything the app knows about a particular roof system.
+// Plan coordinates are in feet: x runs stage right -> stage left, y runs upstage -> downstage.
+// Heights are always carried in inches everywhere else in the app.
+
+export interface WinchSpec {
+  /** Line speed at synchronous (no-load) motor speed on the first drum layer, ft/min. */
+  lineFpmNoLoad: number
+  /** Parts of line supporting the roof at each tower (2 for a pulley winch). */
+  partsOfLine: number
+  /** Rated line pull, lb. */
+  ratedLinePullLb: number
+  /** Motor slip at rated load and rated voltage (0.04 = 4%). */
+  ratedSlip: number
+  /** Gear train + sheave efficiency. Hoisting torque ~ load/eff, lowering ~ load*eff. */
+  mechEfficiency: number
+  ratedVolts: number
+  /** Motor full-load amps at rated voltage. */
+  fullLoadAmps: number
+  drumDiaIn: number
+  drumWidthIn: number
+  ropeDiaIn: number
+}
+
+export interface PowerSpec {
+  /** Line-to-line voltage at the distro under load. */
+  supplyVolts: number
+  /** Feeder conductor resistance, ohms per 1000 ft (e.g. #10 Cu = 1.24, #8 = 0.78, #6 = 0.49). */
+  feederOhmsPerKft: number
+}
+
+export interface Tower {
+  id: string
+  label: string
+  x: number
+  y: number
+  /** One-way cable run from distro to this winch, ft. */
+  feederFt: number
+  /** Rope already on the drum with the roof sitting at height 0, ft. */
+  ropeOnDrumAtZeroFt: number
+}
+
+export interface RoofMember {
+  id: string
+  kind: string
+  a: [number, number]
+  b: [number, number]
+}
+
+export interface AreaLoad {
+  id: string
+  label: string
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  psf: number
+}
+
+export interface PointLoad {
+  id: string
+  label: string
+  x: number
+  y: number
+  lbs: number
+}
+
+export interface Rig {
+  id: string
+  name: string
+  source: string
+  towers: Tower[]
+  /** Tower id pairs whose height differential matters (neighbors that share a truss run). */
+  adjacency: [string, string][]
+  members: RoofMember[]
+  /** Self-weight per foot for each member kind, lb/ft. */
+  memberPlf: Record<string, number>
+  areaLoads: AreaLoad[]
+  pointLoads: PointLoad[]
+  /** If set, estimated tower loads are rescaled so the lightest/heaviest land on this band. */
+  loadBandKips: [number, number] | null
+  /** How much load a tower picks up per inch it rides above its neighbors, lb/in. */
+  couplingLbPerIn: number
+  winch: WinchSpec
+  power: PowerSpec
+  towerHeightFt: number
+  maxTrimFt: number
+  tolerance: { warnIn: number; stopIn: number }
+}
