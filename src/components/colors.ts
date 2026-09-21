@@ -23,3 +23,14 @@ export function deviationColor(devIn: number, fullScaleIn: number): string {
 }
 
 export const LEGEND_GRADIENT = `linear-gradient(to top, ${STOPS.map(([t, c]) => `rgb(${c.join(',')}) ${(t + 1) * 50}%`).join(', ')})`
+
+/** Tower load versus its level-roof share: blue = shed load, grey = normal, orange/red = picked load up. */
+export function loadColor(overPct: number, fullScalePct = 30): string {
+  const t = Math.max(-1, Math.min(1, overPct / fullScalePct))
+  const from = [107, 119, 134]
+  const to = t >= 0 ? [239, 68, 68] : [59, 130, 246]
+  const k = Math.abs(t)
+  return `rgb(${from.map((c, n) => Math.round(c + (to[n] - c) * k)).join(', ')})`
+}
+
+export const signedPct = (v: number) => `${v >= 0.5 ? '+' : v <= -0.5 ? '-' : ''}${Math.abs(Math.round(v))}%`

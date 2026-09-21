@@ -16,8 +16,34 @@ First rig: EDC Orlando Stage 2 (Stage FX, 12 towers / 12 four-ton pulley winches
    yet keep their sim estimate (shown in italics with a `~`).
 4. **LOG STOP.** The stop is timestamped into the log, and the sim compares what it predicted with
    what you measured and learns a per-winch speed correction, so the next prediction is better.
-5. **BUMPS** tells you which winches to bump, which way, how far, and about how many seconds on the
-   button. "Fewest moves" brings strays back to the pack.
+5. **LEVELING** is the roadmap back to level: which winches to bump, which way, how far, and about
+   how many seconds on the button. "Fewest moves" brings strays back to the pack.
+
+### Running winches
+
+- **UP / DOWN** are pinned to the bottom of the screen and never move. With no tower picked they are
+  the master: every winch switched **ON** runs. Pick a tower and they run that winch alone.
+- Every tower cell (and winch table row) has an **ON / OFF** switch. OFF winches sit on their brakes
+  while the rest run. **ALL ON / ALL OFF** flips the lot.
+- The **Winches** table on the main screen shows, per winch: load, load vs its level-roof share,
+  percent of winch rating, speed, lag behind the fastest winch, volts, slip, drum layer and the
+  learned speed correction.
+- **Load %** comes from tower positions: a tower riding above its neighbors picks load up through the
+  truss (red, `LD +18%`), one riding low sheds it (blue). Tower columns in the 3D view take the same
+  color. Over 100% of winch rating shows red in the table.
+- **↶ / ↷** undo and redo anything (entries, runs, logged stops, even a master reset).
+- **RESET** puts the roof back on the deck, clears the log and learned speeds, turns every winch on
+  and re-frames the camera. Setup values are kept.
+
+| Keys | |
+|---|---|
+| `↑` `↓` (hold) | run up / down - master, or the picked winch alone |
+| `←` `→` | pick previous / next winch, `Esc` back to master |
+| `T` / `Shift+T` | picked winch on/off / all winches on |
+| `Ctrl+Z`, `Ctrl+Y` or `Ctrl+Shift+Z` | undo, redo |
+| `W` `A` `S` `D`, `Q` `E`, `Shift` | fly the camera over the deck, down / up, faster |
+| left-drag, right-drag, wheel | pan, orbit, zoom (touch: one finger pans, two fingers zoom + orbit) |
+| digits `'` `.` `/` space, `Enter` | type a height into the picked tower, next tower |
 
 ### Reading the picture
 
@@ -28,7 +54,7 @@ First rig: EDC Orlando Stage 2 (Stage FX, 12 towers / 12 four-ton pulley winches
   (default 3"), pulsing red at the stop tolerance (default 6"). That differential is what racks a
   sleeve block on its tower.
 - **TWEAK ×N** stretches the out-of-level so inches are visible on a 264 ft roof. Average height stays true.
-- Views: ISO, FRONT (from the audience), SIDE (from stage right), PLAN (upstage at top). Drag to orbit.
+- Views: ISO, FRONT (from the audience), SIDE (from stage right), PLAN (upstage at top). Tap a view again to re-frame.
 
 ## The sim math (`src/lib`)
 
@@ -47,7 +73,7 @@ Fixed-speed 3-phase winches all get the same "go", but they don't turn the same 
   onto the right towers. The pattern is then pinned to the known 8-16 kip range. Per-tower overrides
   win if you have engineering reactions or load cells.
 
-**WINCHES** shows the numbers behind each winch. Everything marked ASSUMED in the rig file (line
+Everything marked ASSUMED in the rig file (line
 speed, motor slip, drum size, feeder runs, unit weights) is editable under **SETUP**.
 
 ## Adding another system

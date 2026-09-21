@@ -73,6 +73,17 @@ describe('sim', () => {
     expect(step(model, rig.towers.map(() => trim - 0.5), 1, 5).every((v) => v === trim)).toBe(true)
   })
 
+  it('winches switched off hold position while the rest run', () => {
+    const active = rig.towers.map((_, i) => i !== idx('US2'))
+    const h = step(model, level, 1, 2, active)
+    expect(h[idx('US2')]).toBe(60)
+    expect(h[idx('US1')]).toBeGreaterThan(62)
+    const solo = runTravel(model, level, 1, 6, rig.towers.map((_, i) => i === idx('DS4')))
+    expect(solo.heightsIn[idx('DS4')] - 60).toBeGreaterThanOrEqual(6)
+    expect(solo.heightsIn.filter((v) => v !== 60)).toHaveLength(1)
+    expect(runTravel(model, level, 1, 6, rig.towers.map(() => false)).seconds).toBe(0)
+  })
+
   it('forecasts warn before stop', () => {
     const f = forecast(model, level, 1)
     if (f.stopAfterIn !== null) expect(f.warnAfterIn).not.toBeNull()

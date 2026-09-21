@@ -12,7 +12,7 @@ export function ViewBar() {
     <div className="viewbar">
       <div className="seg">
         {VIEWS.map(([v, label]) => (
-          <button key={v} className={ui.view === v ? 'on' : ''} onClick={() => setUi({ view: v })}>{label}</button>
+          <button key={v} className={ui.view === v ? 'on' : ''} onClick={() => setUi({ view: v, viewNonce: ui.viewNonce + 1 })}>{label}</button>
         ))}
       </div>
       <div className="seg">

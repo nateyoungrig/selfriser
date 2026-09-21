@@ -7,7 +7,8 @@ import { analyzeLevel, type LevelReport, type Status } from '../lib/level'
 import { interpolate, shapeFunctions } from '../lib/surface'
 import { formatDeltaCompact } from '../lib/units'
 import { displayHeights, useActive, useStore, type ViewName } from '../store'
-import { deviationColor, STATUS_COLOR } from './colors'
+import { deviationColor, loadColor, STATUS_COLOR } from './colors'
+import { useLive } from './useLive'
 
 interface Node { x: number; y: number; phi: number[] }
 
@@ -66,7 +67,7 @@ const VIEW_DIR: Record<ViewName, [number, number, number]> = {
   plan: [0, 1, 0.002], // upstage at the top
 }
 
-function ViewController({ view, layout, heightFt }: { view: ViewName; layout: Layout; heightFt: number }) {
+function ViewController({ view, nonce, layout, heightFt }: { view: ViewName; nonce: number; layout: Layout; heightFt: number }) {
   const camera = useThree((s) => s.camera) as THREE.OrthographicCamera
   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update(): void } | null
   const size = useThree((s) => s.size)
@@ -93,7 +94,57 @@ function ViewController({ view, layout, heightFt }: { view: ViewName; layout: La
     camera.updateProjectionMatrix()
     if (controls) { controls.target.copy(target); controls.update() }
     invalidate()
-  }, [view, layout, heightFt, size.width, size.height, camera, controls, invalidate])
+  }, [view, nonce, layout, heightFt, size.width, size.height, camera, controls, invalidate])
+  return null
+}
+
+const FLY_KEYS = ['w', 'a', 's', 'd', 'q', 'e']
+
+/** WASD slides the camera over the deck (Q / E down / up, Shift = faster). */
+function FlyControls() {
+  const camera = useThree((s) => s.camera) as THREE.OrthographicCamera
+  const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update(): void } | null
+  const invalidate = useThree((s) => s.invalidate)
+  const keys = useRef(new Set<string>())
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase()
+      if (e.ctrlKey || e.metaKey || e.altKey || !FLY_KEYS.includes(k)) return
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName) || useStore.getState().sheet) return
+      keys.current.add(k)
+      if (e.shiftKey) keys.current.add('shift'); else keys.current.delete('shift')
+      invalidate()
+    }
+    const up = (e: KeyboardEvent) => { keys.current.delete(e.key.toLowerCase()); if (!e.shiftKey) keys.current.delete('shift') }
+    const clear = () => keys.current.clear()
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', clear)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', clear) }
+  }, [invalidate])
+
+  useFrame((_, dt) => {
+    const k = keys.current
+    if (!FLY_KEYS.some((f) => k.has(f)) || !controls) return
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
+    // "Forward" is along the deck; looking straight down, that is up the screen.
+    const forward = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate().setY(0)
+    if (forward.lengthSq() < 1e-4) forward.setFromMatrixColumn(camera.matrixWorld, 1).setY(0)
+    forward.normalize()
+    right.setY(0).normalize()
+    const move = new THREE.Vector3()
+      .addScaledVector(forward, (k.has('w') ? 1 : 0) - (k.has('s') ? 1 : 0))
+      .addScaledVector(right, (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0))
+      .add(new THREE.Vector3(0, (k.has('e') ? 1 : 0) - (k.has('q') ? 1 : 0), 0))
+    // Constant speed on screen: about half the view width per second.
+    const speed = ((k.has('shift') ? 2.5 : 1) * 450) / camera.zoom
+    move.multiplyScalar(speed * Math.min(dt, 0.1))
+    camera.position.add(move)
+    controls.target.add(move)
+    controls.update()
+    invalidate()
+  })
   return null
 }
 
@@ -142,8 +193,8 @@ function Pulse({ children, min = 0.15, max = 0.6 }: { children: React.ReactNode;
   return <group ref={ref}>{children}</group>
 }
 
-function TowerMarker({ rig, layout, i, shownFt, meanFt, report, ghostFt, selected }: {
-  rig: Rig; layout: Layout; i: number; shownFt: number; meanFt: number; report: LevelReport; ghostFt: number | null; selected: boolean
+function TowerMarker({ rig, layout, i, shownFt, meanFt, report, ghostFt, selected, overPct, on }: {
+  rig: Rig; layout: Layout; i: number; shownFt: number; meanFt: number; report: LevelReport; ghostFt: number | null; selected: boolean; overPct: number; on: boolean
 }) {
   const select = useStore((s) => s.select)
   const t = rig.towers[i]
@@ -158,7 +209,8 @@ function TowerMarker({ rig, layout, i, shownFt, meanFt, report, ghostFt, selecte
     <group position={[x, 0, z]}>
       <mesh position={[0, rig.towerHeightFt / 2, 0]}>
         <boxGeometry args={[2.5, rig.towerHeightFt, 2.5]} />
-        <meshBasicMaterial color="#56616f" />
+        {/* Tower color = load picked up (red) or shed (blue) versus its level share. */}
+        <meshBasicMaterial color={loadColor(overPct)} toneMapped={false} />
       </mesh>
 
       <mesh position={[0, shownFt, 0]} onClick={(e) => { e.stopPropagation(); select(i) }}>
@@ -199,7 +251,7 @@ function TowerMarker({ rig, layout, i, shownFt, meanFt, report, ghostFt, selecte
       )}
 
       <Html position={[0, shownFt + (layout.labelBelow[i] ? -7 : 7), 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
-        <div className={`tower-tag ${status}`}>
+        <div className={`tower-tag ${status} ${on ? '' : 'off'}`}>
           <b>{t.label}</b>
           <span style={{ color: devColor }}>{formatDeltaCompact(dev, 4)}</span>
         </div>
@@ -209,15 +261,14 @@ function TowerMarker({ rig, layout, i, shownFt, meanFt, report, ghostFt, selecte
 }
 
 function Rig3D() {
-  const { rig, session } = useActive()
+  const { rig, session, winchOn, heightsIn, report, overPct } = useLive()
   const view = useStore((s) => s.ui.view)
+  const nonce = useStore((s) => s.ui.viewNonce)
   const k = useStore((s) => s.ui.exaggeration)
   const showSurface = useStore((s) => s.ui.showSurface)
   const selected = useStore((s) => s.selected)
   const layout = useMemo(() => buildLayout(rig), [rig])
 
-  const heightsIn = useMemo(() => displayHeights(session), [session])
-  const report = useMemo(() => analyzeLevel(rig, heightsIn), [rig, heightsIn])
   // True average height, deviations stretched k times so inches read on a 260 ft roof.
   const meanFt = report.meanIn / 12
   const shownFt = useMemo(() => report.devIn.map((d) => (report.meanIn + k * d) / 12), [report, k])
@@ -229,8 +280,14 @@ function Rig3D() {
   return (
     <>
       <OrthographicCamera makeDefault position={[0, 100, 800]} />
-      <OrbitControls makeDefault enableDamping={false} maxPolarAngle={Math.PI / 2} zoomToCursor />
-      <ViewController view={view} layout={layout} heightFt={rig.towerHeightFt} />
+      {/* Left drag pans, right drag orbits, wheel zooms. Touch: one finger pans, two fingers zoom + orbit. */}
+      <OrbitControls
+        makeDefault enableDamping={false} maxPolarAngle={Math.PI / 2} zoomToCursor
+        mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
+        touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }}
+      />
+      <ViewController view={view} nonce={nonce} layout={layout} heightFt={rig.towerHeightFt} />
+      <FlyControls />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1, 0]}>
         <planeGeometry args={[2 * hw + 24, 2 * hd + 24]} />
@@ -262,6 +319,7 @@ function Rig3D() {
       {rig.towers.map((t, i) => (
         <TowerMarker
           key={t.id} rig={rig} layout={layout} i={i} report={report} meanFt={meanFt} shownFt={shownFt[i]} selected={selected === i}
+          overPct={overPct[i]} on={winchOn[i]}
           ghostFt={ran && session.enteredIn[i] !== null && Math.abs(session.predictedIn[i] - heightsIn[i]) > 0.25
             ? (report.meanIn + k * (session.predictedIn[i] - report.meanIn)) / 12 : null}
         />
@@ -275,7 +333,7 @@ export function Scene() {
   // Only spin the render loop when something is pulsing; otherwise draw on change to save battery.
   const pulsing = useMemo(() => analyzeLevel(rig, displayHeights(session)).status === 'stop', [rig, session])
   return (
-    <Canvas frameloop={pulsing ? 'always' : 'demand'} dpr={[1, 2]} gl={{ antialias: true }} onPointerMissed={() => useStore.getState().select(null)}>
+    <Canvas frameloop={pulsing ? 'always' : 'demand'} dpr={[1, 2]} gl={{ antialias: true }} onContextMenu={(e) => e.preventDefault()} onPointerMissed={() => useStore.getState().select(null)}>
       <color attach="background" args={['#0d1117']} />
       <Rig3D />
     </Canvas>
