@@ -14,7 +14,8 @@
   --num-bg: rgba(139, 92, 246, 0.16);
   --num-line: rgba(167, 139, 250, 0.45);
   color-scheme: dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --cond: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
@@ -72,7 +73,7 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 .legend-ticks { display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; color: var(--text); text-shadow: 0 0 4px #000; white-space: nowrap; }
 
 .tower-tag {
-  display: flex; gap: 4px; align-items: baseline; padding: 1px 5px; border-radius: 5px; font-size: 10px; white-space: nowrap;
+  display: flex; gap: 4px; align-items: baseline; padding: 1px 5px; border-radius: 5px; font-family: var(--cond); font-size: 11px; white-space: nowrap;
   background: rgba(13, 17, 23, 0.8); border: 1px solid var(--line); color: var(--text);
 }
 .tower-tag.warn { border-color: var(--warn); }
@@ -91,7 +92,7 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 @keyframes throb { 50% { box-shadow: 0 0 16px 3px var(--stop); } }
 .stat { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .stat label { font-size: 9px; color: var(--dim); letter-spacing: 0.08em; }
-.stat b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat b { font-family: var(--cond); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat b.warn { color: var(--warn); }
 .stat b.stop { color: var(--stop); }
 
@@ -112,11 +113,11 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 .cell.off { background: #12171e; }
 .cell.off .winch-num, .cell.off .cell-load, .cell.off .cell-speed { opacity: 0.55; }
 .cell-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.cell-dev { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.cell-dev { font-family: var(--cond); font-size: 17px; font-weight: 800; white-space: nowrap; }
 /* The height is the field. It always stays white: an estimate goes italic with an EST tag. */
 .cell-height {
   display: flex; align-items: center; gap: 1px; min-height: 40px; padding: 4px 6px; margin: 0 -2px; border-radius: 8px;
-  font-size: 21px; font-weight: 800; color: var(--text); white-space: nowrap; letter-spacing: -0.02em; line-height: 1;
+  font-family: var(--cond); font-size: 24px; font-weight: 800; color: var(--text); white-space: nowrap; letter-spacing: -0.01em; line-height: 1;
   border: 1.5px dashed rgba(139, 152, 168, 0.35); background: rgba(13, 17, 23, 0.35); overflow: hidden;
 }
 .cell-height.est { font-style: italic; font-weight: 700; }
@@ -126,7 +127,7 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 @keyframes caret { 50% { opacity: 0; } }
 .cell.selected { outline: 2.5px solid var(--accent); outline-offset: 1px; }
 .cell-load, .cell-speed { display: flex; align-items: baseline; gap: 3px; font-size: 12px; color: var(--dim); white-space: nowrap; }
-.cell-load b, .cell-speed b { font-size: 13px; color: var(--text); }
+.cell-load b, .cell-speed b { font-family: var(--cond); font-size: 14px; color: var(--text); }
 .cell-load i, .cell-speed i { font-style: normal; margin-left: auto; }
 .cell-load.warm i { color: var(--warn); font-weight: 700; }
 .cell-load.over i { color: var(--stop); font-weight: 800; }
@@ -157,17 +158,17 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 .run.go.idle { background: var(--panel-2); border-color: var(--line); color: var(--dim); font-size: 13px; }
 .jumps button { padding: 5px; font-size: 11px; color: var(--dim); }
 .paddle-main { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: stretch; }
-.run { font-size: 17px; font-weight: 800; padding: 16px 8px; border-radius: 12px; touch-action: none; -webkit-touch-callout: none; }
+.run { font-family: var(--cond); font-size: 19px; font-weight: 800; padding: 16px 8px; border-radius: 12px; touch-action: none; -webkit-touch-callout: none; }
 .run.up { background: #14532d; border-color: #22c55e; }
 .run.down { background: #7c2d12; border-color: #f97316; }
 .run.on { filter: brightness(1.6); transform: scale(0.98); }
 .paddle-readout { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 96px; }
-.paddle-readout b { font-size: 18px; }
+.paddle-readout b { font-family: var(--cond); font-size: 20px; }
 .paddle-readout span { font-size: 11px; color: var(--dim); }
 .paddle-readout button { padding: 3px 8px; font-size: 10px; }
 
 /* Winch number: a colored pill so it never runs into the height. */
-.winch-num { display: inline-block; font-size: 16px; font-weight: 800; line-height: 1; padding: 5px 9px; border-radius: 999px; color: var(--num); background: var(--num-bg); border: 1px solid var(--num-line); white-space: nowrap; }
+.winch-num { display: inline-block; font-family: var(--cond); font-size: 18px; font-weight: 800; line-height: 1; padding: 5px 9px; border-radius: 999px; color: var(--num); background: var(--num-bg); border: 1px solid var(--num-line); white-space: nowrap; }
 
 /* Tape-measure pad, pinned under the cards while a winch is picked */
 .pad { display: flex; flex-direction: column; gap: 5px; padding: 8px 8px 6px; border-top: 1px solid #3a4656; border-radius: 16px 16px 0 0; background: var(--panel); box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5); animation: slide-up 0.22s ease; }
@@ -175,12 +176,12 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 @media (prefers-reduced-motion: reduce) { .pad { animation: none; } }
 .pad-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 30px; }
 .pad-head small { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pad-head b { font-size: 19px; font-weight: 800; white-space: nowrap; }
+.pad-head b { font-family: var(--cond); font-size: 22px; font-weight: 800; white-space: nowrap; }
 .pad-head b.bad { color: var(--stop); font-size: 13px; }
 .fractions { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.fractions button { font-size: 18px; padding: 0; height: 46px; color: var(--text); }
+.fractions button { font-family: var(--cond); font-size: 20px; padding: 0; height: 46px; color: var(--text); }
 .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.keys button { font-size: 19px; padding: 0; height: 48px; }
+.keys button { font-family: var(--cond); font-size: 22px; padding: 0; height: 48px; }
 .keys button.unit { font-size: 14px; color: var(--dim); }
 .keys button.primary { grid-column: 3 / -1; font-size: 14px; }
 .pad-foot { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
