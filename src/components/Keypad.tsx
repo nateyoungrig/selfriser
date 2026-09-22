@@ -52,7 +52,7 @@ export function Keypad() {
   return (
     <div className="keypad">
       <div className="keypad-readout">
-        <b>{rig.towers[i].label}</b>
+        <b>W{rig.towers[i].label}</b>
         <span className={`typed ${bad ? 'bad' : ''}`}>{text || <em>{formatLength(heightsIn[i])}</em>}</span>
         <small>{bad ? 'not a length' : text ? `= ${formatLength(parsed!)}` : measured ? 'measured' : session.runSeconds > 0 ? 'sim estimate' : "e.g. 23'4 1/2"}</small>
       </div>

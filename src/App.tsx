@@ -6,7 +6,6 @@ import { Summary } from './components/Summary'
 import { TowerGrid } from './components/TowerGrid'
 import { Keypad } from './components/Keypad'
 import { Paddle } from './components/Paddle'
-import { WinchTable } from './components/WinchTable'
 import { Settings } from './components/Settings'
 import { Hotkeys } from './components/Hotkeys'
 
@@ -52,7 +51,6 @@ export default function App() {
           <Summary />
           <TowerGrid />
           {selected !== null && <Keypad />}
-          <WinchTable />
         </div>
         <Paddle />
       </section>

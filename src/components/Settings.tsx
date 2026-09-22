@@ -71,7 +71,7 @@ export function Settings() {
             {rig.towers.map((t, i) => (
               <tr key={t.id}>
                 <td><b>{t.id}</b></td>
-                <td><input className="text" value={t.label} onChange={(e) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], label: e.target.value || t.id } } })} /></td>
+                <td><input className="text" value={t.label} onChange={(e) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], label: e.target.value || base.towers[i].label } } })} /></td>
                 <td><NumberField value={t.feederFt} base={base.towers[i].feederFt} onChange={(v) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], feederFt: v } } })} /></td>
                 <td><NumberField value={t.ropeOnDrumAtZeroFt} base={base.towers[i].ropeOnDrumAtZeroFt} onChange={(v) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], ropeOnDrumAtZeroFt: v } } })} /></td>
                 <td className="dim">{(report.estimatedLb[i] / 1000).toFixed(1)}k → {(report.towerLb[i] / 1000).toFixed(1)}k</td>

@@ -142,6 +142,9 @@ const afterRun = (s: Session, heightsIn: number[], seconds: number, dirs: Switch
   soloRun: s.soloRun || !dirs.every((d) => d === dirs[0]),
 })
 
+/** Vertical stretch factors the view bar cycles through. */
+export const STRETCH_STEPS = [1, 5, 10, 20]
+
 export const displayHeights = (s: Session) => s.enteredIn.map((e, i) => e ?? s.predictedIn[i])
 
 const HISTORY_LIMIT = 200
@@ -227,7 +230,7 @@ export const useStore = create<State>()(
         winchSwitch: {},
         past: {},
         future: {},
-        ui: { view: 'iso', viewNonce: 0, exaggeration: 20 },
+        ui: { view: 'iso', viewNonce: 0, exaggeration: 5 },
         selected: null,
         sheet: null,
         running: false,
@@ -299,6 +302,8 @@ export const useStore = create<State>()(
     },
     {
       name: 'selfriser-v1',
+      version: 1,
+      migrate: migratePersisted,
       partialize: (st) => ({ rigId: st.rigId, sessions: st.sessions, settings: st.settings, winchSwitch: st.winchSwitch, ui: st.ui }),
       merge: (saved, current) => {
         const persisted = (saved ?? {}) as Partial<State>
@@ -307,6 +312,33 @@ export const useStore = create<State>()(
     },
   ),
 )
+
+/**
+ * v0 -> v1: EDCO towers were stored upstage row first (US1-6, DS1-6); they are now numbered
+ * 1-12 downstage first, so every per-tower array in a saved session swaps halves. The old
+ * x50 stretch is gone too.
+ */
+function migratePersisted(saved: unknown, from: number): Partial<State> {
+  const st = (saved ?? {}) as Partial<State> & { ui?: Partial<Ui> }
+  if (from < 1) {
+    const swap = <T,>(v: T[] | null | undefined) => (Array.isArray(v) && v.length === 12 ? [...v.slice(6), ...v.slice(0, 6)] : v)
+    const s = st.sessions?.['edco-stage2']
+    if (s) {
+      st.sessions = {
+        ...st.sessions,
+        'edco-stage2': {
+          ...s,
+          baselineIn: swap(s.baselineIn)!, predictedIn: swap(s.predictedIn)!, enteredIn: swap(s.enteredIn)!, calibration: swap(s.calibration)!,
+          log: (s.log ?? []).map((e) => ({ ...e, heightsIn: swap(e.heightsIn)!, entered: swap(e.entered)!, predictedIn: swap(e.predictedIn) ?? null })),
+        },
+      }
+    }
+    const sw = st.winchSwitch?.['edco-stage2']
+    if (sw) st.winchSwitch = { ...st.winchSwitch, 'edco-stage2': swap(sw)! }
+    if (st.ui && !STRETCH_STEPS.includes(st.ui.exaggeration ?? 0)) st.ui = { ...st.ui, exaggeration: 5 }
+  }
+  return st
+}
 
 const sessionCache = new Map<string, Session>()
 

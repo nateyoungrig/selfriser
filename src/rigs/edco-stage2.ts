@@ -19,15 +19,17 @@ const ROOF_Y0 = -5
 const ROOF_Y1 = DS_Y + 25
 const GRID_X1 = ft(258, 9)
 
+// Winches are numbered the way the crew calls them: 1-6 downstage, 7-12 upstage, SR -> SL.
+// Ids stay US/DS so Settings and saved sessions keep their keys.
 const towers: Tower[] = [
-  ...TOWER_X.map((x, i) => tower(`US${i + 1}`, x, US_Y)),
-  ...TOWER_X.map((x, i) => tower(`DS${i + 1}`, x, DS_Y)),
+  ...TOWER_X.map((x, i) => tower(`DS${i + 1}`, `${i + 1}`, x, DS_Y)),
+  ...TOWER_X.map((x, i) => tower(`US${i + 1}`, `${i + 7}`, x, US_Y)),
 ]
 
-function tower(id: string, x: number, y: number): Tower {
+function tower(id: string, label: string, x: number, y: number): Tower {
   // ASSUMED: distro sits upstage center; feeder follows the truss out to each winch.
   const feederFt = Math.round(75 + Math.abs(x - GRID_X1 / 2) + (y - US_Y))
-  return { id, label: id, x, y, feederFt, ropeOnDrumAtZeroFt: 15 }
+  return { id, label, x, y, feederFt, ropeOnDrumAtZeroFt: 15 }
 }
 
 const members: RoofMember[] = [

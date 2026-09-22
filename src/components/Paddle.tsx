@@ -50,12 +50,12 @@ export function Paddle() {
     return (
       <div className="paddle solo">
         <div className="jumps">
-          <span className="jumps-note">{t.label} switch: {POS[String(switches[selected]) as keyof typeof POS]} &middot; tap = bump {formatDeltaCompact(rig.bumpIn, 4).replace('+', '')}, hold = run</span>
+          <span className="jumps-note">W{t.label} switch: {POS[String(switches[selected]) as keyof typeof POS]} &middot; tap = bump {formatDeltaCompact(rig.bumpIn, 4).replace('+', '')}, hold = run</span>
         </div>
         <div className="paddle-main">
-          <button className={`run down ${running && session.dir === -1 ? 'on' : ''}`} {...localProps(-1)}>▼ {t.label} DOWN</button>
-          {readout(`${t.label} ONLY`)}
-          <button className={`run up ${running && session.dir === 1 ? 'on' : ''}`} {...localProps(1)}>▲ {t.label} UP</button>
+          <button className={`run down ${running && session.dir === -1 ? 'on' : ''}`} {...localProps(-1)}>▼ W{t.label} DOWN</button>
+          {readout(`W${t.label} ONLY`)}
+          <button className={`run up ${running && session.dir === 1 ? 'on' : ''}`} {...localProps(1)}>▲ W{t.label} UP</button>
         </div>
       </div>
     )

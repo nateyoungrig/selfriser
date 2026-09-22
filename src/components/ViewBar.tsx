@@ -1,9 +1,8 @@
 import { formatDeltaCompact } from '../lib/units'
-import { useActive, useStore, type ViewName } from '../store'
+import { STRETCH_STEPS, useActive, useStore, type ViewName } from '../store'
 import { LEGEND_GRADIENT } from './colors'
 
 const VIEWS: [ViewName, string][] = [['iso', 'ISO'], ['front', 'FRONT'], ['side', 'SIDE'], ['plan', 'PLAN']]
-const EXAGGERATION = [1, 5, 10, 20, 50]
 
 export function ViewBar() {
   const ui = useStore((s) => s.ui)
@@ -16,11 +15,12 @@ export function ViewBar() {
         ))}
       </div>
       <div className="seg">
+        {/* Drawing aid only: heights and spacing are true, the out-of-level is drawn k times bigger than life. */}
         <button
-          title="Stretch the out-of-level so inches read on a big roof"
-          onClick={() => setUi({ exaggeration: EXAGGERATION[(EXAGGERATION.indexOf(ui.exaggeration) + 1) % EXAGGERATION.length] })}
+          title="Vertical stretch: the out-of-level is drawn this many times bigger than life so inches show on a 260' roof. Heights, tags and colors are true."
+          onClick={() => setUi({ exaggeration: STRETCH_STEPS[(STRETCH_STEPS.indexOf(ui.exaggeration) + 1) % STRETCH_STEPS.length] })}
         >
-          TWEAK ×{ui.exaggeration}
+          {ui.exaggeration === 1 ? 'TRUE SCALE' : `STRETCH ×${ui.exaggeration}`}
         </button>
       </div>
     </div>
