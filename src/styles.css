@@ -9,6 +9,10 @@
   --warn: #facc15;
   --stop: #ef4444;
   --accent: #3b82f6;
+  /* Winch number pill: lavender, so it reads as a name and not as a status color. */
+  --num: #c4b5fd;
+  --num-bg: rgba(139, 92, 246, 0.16);
+  --num-line: rgba(167, 139, 250, 0.45);
   color-scheme: dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-variant-numeric: tabular-nums;
@@ -105,16 +109,22 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 }
 .cell.warn { border-color: var(--warn); }
 .cell.stop { border-color: var(--stop); box-shadow: inset 0 0 14px rgba(239, 68, 68, 0.45), 0 0 8px rgba(239, 68, 68, 0.5); }
-.cell.selected { outline: 2px solid #fff; outline-offset: 1px; }
-/* A sim estimate stays big and white: italic with a dotted underline and a small EST tag, never gray. */
-.cell.estimated .cell-height { font-style: italic; text-decoration: underline dotted var(--dim); text-underline-offset: 4px; }
-.cell.estimated .cell-height::after { content: 'EST'; font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: var(--dim); margin-left: 5px; vertical-align: middle; }
 .cell.off { background: #12171e; }
-.cell.off .cell-label, .cell.off .cell-load, .cell.off .cell-speed { opacity: 0.55; }
-.cell-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
-.cell-label { font-size: 17px; font-weight: 800; color: var(--text); line-height: 1; }
+.cell.off .winch-num, .cell.off .cell-load, .cell.off .cell-speed { opacity: 0.55; }
+.cell-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .cell-dev { font-size: 15px; font-weight: 800; white-space: nowrap; }
-.cell-height { font-size: 19px; font-weight: 800; color: var(--text); white-space: nowrap; letter-spacing: -0.02em; line-height: 1.2; margin: 1px 0; }
+/* The height is the field. It always stays white: an estimate goes italic with an EST tag. */
+.cell-height {
+  display: flex; align-items: center; gap: 1px; min-height: 40px; padding: 4px 6px; margin: 0 -2px; border-radius: 8px;
+  font-size: 21px; font-weight: 800; color: var(--text); white-space: nowrap; letter-spacing: -0.02em; line-height: 1;
+  border: 1.5px dashed rgba(139, 152, 168, 0.35); background: rgba(13, 17, 23, 0.35); overflow: hidden;
+}
+.cell-height.est { font-style: italic; font-weight: 700; }
+.cell-height.est::after { content: 'EST'; font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 1px 4px; margin-left: 6px; }
+.cell-height.editing { border: 1.5px solid var(--accent); background: var(--bg); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25); font-style: normal; }
+.cell-height.editing::after { content: ''; flex: none; width: 2px; height: 0.95em; margin-left: 2px; background: var(--text); border: 0; padding: 0; animation: caret 1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.cell.selected { outline: 2.5px solid var(--accent); outline-offset: 1px; }
 .cell-load, .cell-speed { display: flex; align-items: baseline; gap: 3px; font-size: 12px; color: var(--dim); white-space: nowrap; }
 .cell-load b, .cell-speed b { font-size: 13px; color: var(--text); }
 .cell-load i, .cell-speed i { font-style: normal; margin-left: auto; }
@@ -156,31 +166,25 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 .paddle-readout span { font-size: 11px; color: var(--dim); }
 .paddle-readout button { padding: 3px 8px; font-size: 10px; }
 
-/* Keypad */
-.keypad { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
-.keypad-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: center; }
-.keypad-readout b { font-size: 13px; font-weight: 800; padding: 5px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); white-space: nowrap; }
-/* The entry looks like a focused text box: bordered, with a blinking caret after what's typed. */
-.keypad-readout .typed {
-  display: flex; align-items: center; gap: 1px; min-height: 40px; padding: 4px 10px; border-radius: 8px; overflow: hidden;
-  font-size: 20px; font-weight: 700; white-space: nowrap; background: var(--bg); border: 1.5px solid var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
-}
-.keypad-readout .typed::after { content: ''; flex: none; width: 2px; height: 1.1em; background: var(--text); animation: caret 1s steps(1) infinite; }
-@keyframes caret { 50% { opacity: 0; } }
-.keypad-readout .typed em { color: var(--dim); font-style: normal; font-weight: 500; }
-.keypad-readout .typed.bad { color: var(--stop); border-color: var(--stop); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25); }
-.keypad-readout small { color: var(--dim); font-size: 11px; white-space: nowrap; }
-/* "Set all" rides under the "= ..." readout as a small text option, not a big key. */
-.keypad-readout .set-all { grid-column: 2 / -1; justify-self: end; padding: 3px 6px; margin-top: 2px; font-size: 11px; font-weight: 500; color: var(--dim); background: transparent; border-color: transparent; text-decoration: underline dotted; text-underline-offset: 3px; }
-.keypad-readout .set-all:active { color: var(--text); }
+/* Winch number: a colored pill so it never runs into the height. */
+.winch-num { display: inline-block; font-size: 16px; font-weight: 800; line-height: 1; padding: 5px 9px; border-radius: 999px; color: var(--num); background: var(--num-bg); border: 1px solid var(--num-line); white-space: nowrap; }
+
+/* Tape-measure pad, pinned under the cards while a winch is picked */
+.pad { display: flex; flex-direction: column; gap: 5px; padding: 8px 8px 6px; border-top: 1px solid #3a4656; border-radius: 16px 16px 0 0; background: var(--panel); box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5); animation: slide-up 0.22s ease; }
+@keyframes slide-up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .pad { animation: none; } }
+.pad-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 30px; }
+.pad-head small { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pad-head b { font-size: 19px; font-weight: 800; white-space: nowrap; }
+.pad-head b.bad { color: var(--stop); font-size: 13px; }
 .fractions { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.fractions button { font-size: 18px; padding: 6px 0; color: var(--text); }
+.fractions button { font-size: 18px; padding: 0; height: 46px; color: var(--text); }
 .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.keys button { font-size: 17px; padding: 6px 0; }
+.keys button { font-size: 19px; padding: 0; height: 48px; }
 .keys button.unit { font-size: 14px; color: var(--dim); }
-.keys button.primary { grid-column: 3 / -1; font-size: 13px; }
-.keypad-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.keypad-foot button { padding: 8px 4px; font-size: 11px; color: var(--dim); white-space: nowrap; }
+.keys button.primary { grid-column: 3 / -1; font-size: 14px; }
+.pad-foot { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+.pad-foot button { padding: 0; height: 40px; font-size: 12px; color: var(--dim); white-space: nowrap; }
 
 .keys-hint { display: none; }
 
@@ -228,6 +232,7 @@ td .field input[type='number'] { width: 70px; }
 @media (max-width: 899px) {
   .controls.entering { max-height: 76dvh; }
   .controls.entering .grid-edge { display: none; }
+  .controls.entering .controls-top { padding-bottom: 4px; }
   .app:has(.controls.entering) { grid-template-rows: auto minmax(120px, 1fr) auto; }
 }
 
@@ -243,6 +248,7 @@ td .field input[type='number'] { width: 70px; }
   .controls { border-top: 0; border-left: 1px solid var(--line); max-height: none; }
   .controls-top { padding: 12px; gap: 12px; }
   .paddle { padding: 10px 12px 12px; }
+  .pad { width: 100%; max-width: 500px; margin: 0 auto; border-radius: 16px 16px 0 0; }
   .keys-hint { display: block; position: absolute; left: 10px; right: 10px; bottom: 8px; font-size: 11px; color: var(--dim); pointer-events: none; text-shadow: 0 0 4px #000; }
   .legend { max-height: 260px; }
   .tower-tag { font-size: 12px; }

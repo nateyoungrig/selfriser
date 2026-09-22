@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { useActive, useStore } from './store'
 import { Scene } from './components/Scene'
 import { Legend, ViewBar } from './components/ViewBar'
@@ -21,9 +20,6 @@ export default function App() {
   const sheet = useStore((s) => s.sheet)
   const selected = useStore((s) => s.selected)
   const { openSheet, masterReset } = useStore.getState()
-  const top = useRef<HTMLDivElement>(null)
-  // Opening the keypad should never leave the towers scrolled out of sight.
-  useEffect(() => { if (selected !== null) top.current?.scrollTo({ top: 0 }) }, [selected])
 
   return (
     <div className="app">
@@ -47,12 +43,12 @@ export default function App() {
       </section>
 
       <section className={`controls ${selected !== null ? 'entering' : ''}`}>
-        <div className="controls-top" ref={top}>
+        <div className="controls-top">
           <Summary />
-          {/* While entering, the keypad sits above the cards so it is on screen the moment a winch is tapped. */}
-          {selected !== null && <Keypad />}
           <TowerGrid />
         </div>
+        {/* The pad slides up under the cards, pinned above the paddle, while a winch is picked. */}
+        {selected !== null && <Keypad />}
         <Paddle />
       </section>
 

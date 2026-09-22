@@ -69,12 +69,15 @@ interface State {
   future: Record<string, Session[]>
   ui: Ui
   selected: number | null
+  /** What has been typed for the selected winch since it was picked (not persisted). */
+  entryText: string
   sheet: SheetName
   /** Paddle is being held right now. */
   running: boolean
 
   setRig(id: string): void
   select(i: number | null): void
+  setEntryText(text: string): void
   openSheet(s: SheetName): void
   setUi(patch: Partial<Ui>): void
   setEntry(i: number, inches: number | null): void
@@ -236,6 +239,7 @@ export const useStore = create<State>()(
         future: {},
         ui: { view: 'iso', viewNonce: 0, exaggeration: 5, timeScale: 1 },
         selected: null,
+        entryText: '',
         sheet: null,
         running: false,
 
@@ -244,7 +248,8 @@ export const useStore = create<State>()(
           set({ running })
         },
         setRig: (id) => set({ rigId: id, selected: null }),
-        select: (i) => set({ selected: i }),
+        select: (i) => set({ selected: i, entryText: '' }),
+        setEntryText: (entryText) => set({ entryText }),
         openSheet: (sheet) => set({ sheet, selected: null }),
         setUi: (patch) => set((st) => ({ ui: { ...st.ui, ...patch } })),
         setSwitch: (i, sw) => set((st) => {

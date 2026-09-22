@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { readouts } from '../lib/sim'
 import { formatCompact, formatDeltaCompact } from '../lib/units'
 import { useStore } from '../store'
@@ -24,7 +24,12 @@ const LAG_FLAG_PCT = 1.5
 export function TowerGrid() {
   const { rig, session, model, switches, heightsIn, report, loadsLb, overPct, ratedPct } = useLive()
   const selected = useStore((s) => s.selected)
+  const entryText = useStore((s) => s.entryText)
   const select = useStore((s) => s.select)
+  // The picked card scrolls into view above the pad.
+  useEffect(() => {
+    if (selected !== null) document.querySelector('.cell.selected')?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
   const cols = useMemo(() => ranks(rig.towers.map((t) => t.x)), [rig])
   const rows = useMemo(() => ranks(rig.towers.map((t) => t.y)), [rig])
   const nCols = Math.max(...cols) + 1
@@ -68,10 +73,16 @@ export function TowerGrid() {
               >
                 <span className="devbar"><i style={{ height: `${fill}%`, [dev >= 0 ? 'bottom' : 'top']: '50%', background: devColor }} /></span>
                 <div className="cell-head">
-                  <span className="cell-label">{t.label}</span>
+                  <span className="winch-num">{t.label}</span>
                   <span className="cell-dev" style={{ color: devColor }}>{formatDeltaCompact(dev, 8)}</span>
                 </div>
-                <span className="cell-height" title={estimated ? 'Sim estimate (not measured since the last stop)' : 'Measured'}>{formatCompact(heightsIn[i], 8)}</span>
+                {/* The height is the field: picked, it shows what is being typed with a caret. */}
+                <span
+                  className={`cell-height ${selected === i ? 'editing' : ''} ${estimated && !(selected === i && entryText) ? 'est' : ''}`}
+                  title={selected === i ? 'Type on the pad below' : estimated ? 'Sim estimate (not measured since the last stop). Tap to enter a measurement.' : 'Measured. Tap to change.'}
+                >
+                  {selected === i && entryText ? entryText : formatCompact(heightsIn[i], 8)}
+                </span>
                 <span
                   className={`cell-load ${ratedPct[i] > 100 ? 'over' : ratedPct[i] > 85 ? 'warm' : ''}`}
                   title={`${(loadsLb[i] / 1000).toFixed(1)} kips on this tower, ${Math.round(ratedPct[i])}% of winch rating, ${signedPct(overPct[i])} vs its share with the roof level`}

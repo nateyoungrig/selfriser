@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { formatCompact, formatLength, parseLength } from '../lib/units'
+import { useEffect } from 'react'
+import { formatCompact, parseLength } from '../lib/units'
 import { useStore } from '../store'
 import { useLive } from './useLive'
 
@@ -9,20 +9,21 @@ const FRACTIONS = ['⅛', '¼', '⅜', '½', '⅝', '¾', '⅞']
 const KEYS = ['7', '8', '9', '⌫', '4', '5', '6', "'", '1', '2', '3', '"', '0', '.']
 const KEY_LABEL: Record<string, string> = { "'": "' ft", '"': '" in' }
 
-/** Glove-sized tape-measure keypad. Every valid keystroke updates the render immediately. */
+/**
+ * The tape-measure pad: slides up under the cards when a winch is picked. The picked card's
+ * height is the field; this is just the keys and the parsed readout.
+ */
 export function Keypad() {
   const { rig, session, heightsIn } = useLive()
   const selected = useStore((s) => s.selected)
-  const { select, setEntry, setAll } = useStore.getState()
-  const [text, setText] = useState('')
-
-  useEffect(() => setText(''), [selected])
+  const text = useStore((s) => s.entryText)
+  const { select, setEntry, setAll, setEntryText } = useStore.getState()
 
   const i = selected
   const maxIn = rig.towerHeightFt * 12
   const type = (next: string) => {
     if (i === null) return
-    setText(next)
+    setEntryText(next)
     const inches = parseLength(next, rig.towerHeightFt)
     if (inches !== null && inches <= maxIn) setEntry(i, inches)
   }
@@ -51,24 +52,22 @@ export function Keypad() {
   const n = rig.towers.length
 
   return (
-    <div className="keypad">
-      <div className="keypad-readout">
-        <b>W{rig.towers[i].label}</b>
-        <span className={`typed ${bad ? 'bad' : ''}`}>{text || <em>{formatLength(heightsIn[i])}</em>}</span>
-        <small>{bad ? 'not a length' : text ? `= ${formatLength(parsed!)}` : measured ? 'measured' : session.runSeconds > 0 ? 'sim estimate' : "e.g. 23'4½"}</small>
-        <button className="set-all" disabled={bad} onClick={() => { setAll(heightsIn[i]); setText('') }}>
-          set all {n} winches to {formatCompact(heightsIn[i], 8)}
-        </button>
+    <div className="pad">
+      <div className="pad-head">
+        <span className="winch-num">W{rig.towers[i].label}</span>
+        <small>{text ? '' : measured ? 'measured · type to change' : session.runSeconds > 0 ? 'sim estimate · type what the tape says' : "e.g. 23'4½"}</small>
+        <b className={bad ? 'bad' : ''}>{bad ? 'not a length' : text ? `= ${formatCompact(parsed!, 8)}` : formatCompact(heightsIn[i], 8)}</b>
       </div>
       <div className="fractions">
         {FRACTIONS.map((f) => <button key={f} onClick={() => press(f)}>{f}</button>)}
       </div>
       <div className="keys">
-        {KEYS.map((k) => <button key={k} className={KEY_LABEL[k] ? 'unit' : ''} onClick={() => press(k)}>{KEY_LABEL[k] ?? k}</button>)}
+        {KEYS.map((k) => <button key={k} className={KEY_LABEL[k] ? 'unit' : k === '⌫' ? 'unit' : ''} onClick={() => press(k)}>{KEY_LABEL[k] ?? k}</button>)}
         <button className="primary" onClick={() => next(1)}>NEXT ▶</button>
       </div>
-      <div className="keypad-foot">
-        <button onClick={() => { setEntry(i, null); setText('') }} disabled={!measured}>CLEAR</button>
+      <div className="pad-foot">
+        <button onClick={() => { setEntry(i, null); setEntryText('') }} disabled={!measured}>CLEAR</button>
+        <button disabled={bad} title="Every winch gets this height" onClick={() => { setAll(heightsIn[i]); setEntryText('') }}>SET ALL {n}</button>
         <button onClick={() => select(null)}>DONE</button>
       </div>
     </div>
