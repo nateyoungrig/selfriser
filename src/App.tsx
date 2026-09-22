@@ -49,8 +49,9 @@ export default function App() {
       <section className={`controls ${selected !== null ? 'entering' : ''}`}>
         <div className="controls-top" ref={top}>
           <Summary />
-          <TowerGrid />
+          {/* While entering, the keypad sits above the cards so it is on screen the moment a winch is tapped. */}
           {selected !== null && <Keypad />}
+          <TowerGrid />
         </div>
         <Paddle />
       </section>

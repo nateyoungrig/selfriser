@@ -52,7 +52,10 @@ interface Ui {
   view: ViewName
   /** Bumped to re-frame the camera even when the view name doesn't change. */
   viewNonce: number
+  /** Out-of-level drawn this many times bigger than life in the 3D view (1 = true scale). */
   exaggeration: number
+  /** Sim clock multiplier while holding GO or a switch. */
+  timeScale: number
 }
 
 interface State {
@@ -142,8 +145,9 @@ const afterRun = (s: Session, heightsIn: number[], seconds: number, dirs: Switch
   soloRun: s.soloRun || !dirs.every((d) => d === dirs[0]),
 })
 
-/** Vertical stretch factors the view bar cycles through. */
-export const STRETCH_STEPS = [1, 5, 10, 20]
+/** Slider ranges for the 3D magnifier and the sim clock. */
+export const MAGNIFY_MAX = 20
+export const TIME_SCALE_MAX = 10
 
 export const displayHeights = (s: Session) => s.enteredIn.map((e, i) => e ?? s.predictedIn[i])
 
@@ -230,7 +234,7 @@ export const useStore = create<State>()(
         winchSwitch: {},
         past: {},
         future: {},
-        ui: { view: 'iso', viewNonce: 0, exaggeration: 5 },
+        ui: { view: 'iso', viewNonce: 0, exaggeration: 5, timeScale: 1 },
         selected: null,
         sheet: null,
         running: false,
@@ -268,7 +272,7 @@ export const useStore = create<State>()(
           set((st) => ({
             winchSwitch: { ...st.winchSwitch, [c.rigId]: c.rig.towers.map(() => 1) },
             selected: null,
-            ui: { ...st.ui, view: 'iso', viewNonce: st.ui.viewNonce + 1 },
+            ui: { ...st.ui, view: 'iso', viewNonce: st.ui.viewNonce + 1, timeScale: 1 },
           }))
         },
         undo: () => travel('past', 'future'),
@@ -335,7 +339,7 @@ function migratePersisted(saved: unknown, from: number): Partial<State> {
     }
     const sw = st.winchSwitch?.['edco-stage2']
     if (sw) st.winchSwitch = { ...st.winchSwitch, 'edco-stage2': swap(sw)! }
-    if (st.ui && !STRETCH_STEPS.includes(st.ui.exaggeration ?? 0)) st.ui = { ...st.ui, exaggeration: 5 }
+    if (st.ui && !(st.ui.exaggeration! >= 1 && st.ui.exaggeration! <= MAGNIFY_MAX)) st.ui = { ...st.ui, exaggeration: 5 }
   }
   return st
 }

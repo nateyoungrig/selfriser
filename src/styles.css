@@ -44,8 +44,19 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 /* 3D view */
 .stage { position: relative; min-height: 0; }
 .stage canvas { touch-action: none; display: block; }
-.viewbar { position: absolute; top: 8px; left: 8px; right: 64px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.viewbar { position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: fit-content; max-width: calc(100% - 72px); pointer-events: none; }
 .seg { display: inline-flex; pointer-events: auto; }
+/* Sliders sit under the camera pill and take its width. */
+.slider {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; padding: 2px 10px 2px 9px; min-height: 28px;
+  border-radius: 8px; border: 1px solid var(--line); background: rgba(21, 27, 35, 0.85); pointer-events: auto; touch-action: none;
+}
+.slider span { font-size: 11px; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap; }
+.slider input { width: 100%; margin: 0; height: 24px; background: transparent; accent-color: var(--text); -webkit-appearance: none; appearance: none; cursor: pointer; }
+.slider input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #3a4656; }
+.slider input::-moz-range-track { height: 4px; border-radius: 2px; background: #3a4656; }
+.slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: var(--text); border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line); }
+.slider input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--text); border: 2px solid var(--panel); }
 .seg button { border-radius: 0; margin-left: -1px; padding: 6px 9px; font-size: 11px; background: rgba(21, 27, 35, 0.85); }
 .seg button.on { background: var(--text); }
 .seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
@@ -145,16 +156,28 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 
 /* Keypad */
 .keypad { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
-.keypad-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; height: 28px; }
-.keypad-readout b { font-size: 15px; }
-.keypad-readout .typed { font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.keypad-readout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: center; }
+.keypad-readout b { font-size: 13px; font-weight: 800; padding: 5px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); white-space: nowrap; }
+/* The entry looks like a focused text box: bordered, with a blinking caret after what's typed. */
+.keypad-readout .typed {
+  display: flex; align-items: center; gap: 1px; min-height: 40px; padding: 4px 10px; border-radius: 8px; overflow: hidden;
+  font-size: 20px; font-weight: 700; white-space: nowrap; background: var(--bg); border: 1.5px solid var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+}
+.keypad-readout .typed::after { content: ''; flex: none; width: 2px; height: 1.1em; background: var(--text); animation: caret 1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
 .keypad-readout .typed em { color: var(--dim); font-style: normal; font-weight: 500; }
-.keypad-readout .typed.bad { color: var(--stop); }
+.keypad-readout .typed.bad { color: var(--stop); border-color: var(--stop); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25); }
 .keypad-readout small { color: var(--dim); font-size: 11px; white-space: nowrap; }
+/* "Set all" rides under the "= ..." readout as a small text option, not a big key. */
+.keypad-readout .set-all { grid-column: 2 / -1; justify-self: end; padding: 3px 6px; margin-top: 2px; font-size: 11px; font-weight: 500; color: var(--dim); background: transparent; border-color: transparent; text-decoration: underline dotted; text-underline-offset: 3px; }
+.keypad-readout .set-all:active { color: var(--text); }
+.fractions { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.fractions button { font-size: 18px; padding: 6px 0; color: var(--text); }
 .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .keys button { font-size: 17px; padding: 6px 0; }
-.keys button.primary { font-size: 13px; }
-.keypad-foot { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 4px; }
+.keys button.unit { font-size: 14px; color: var(--dim); }
+.keys button.primary { grid-column: 3 / -1; font-size: 13px; }
+.keypad-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .keypad-foot button { padding: 8px 4px; font-size: 11px; color: var(--dim); white-space: nowrap; }
 
 .keys-hint { display: none; }

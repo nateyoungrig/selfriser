@@ -16,7 +16,7 @@ export function startRun(dirs: Switch[]) {
     const dt = Math.min(0.25, (now - held.last) / 1000)
     held.last = now
     const st = useStore.getState()
-    st.simStep(dirs, dt)
+    st.simStep(dirs, dt * st.ui.timeScale)
     held.raf = requestAnimationFrame(tick)
   }
   useStore.getState().setRunning(true)

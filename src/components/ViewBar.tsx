@@ -1,8 +1,17 @@
 import { formatDeltaCompact } from '../lib/units'
-import { STRETCH_STEPS, useActive, useStore, type ViewName } from '../store'
+import { MAGNIFY_MAX, TIME_SCALE_MAX, useActive, useStore, type ViewName } from '../store'
 import { LEGEND_GRADIENT } from './colors'
 
 const VIEWS: [ViewName, string][] = [['iso', 'ISO'], ['front', 'FRONT'], ['side', 'SIDE'], ['plan', 'PLAN']]
+
+function Slider({ label, value, min, max, title, onChange }: { label: string; value: number; min: number; max: number; title: string; onChange(v: number): void }) {
+  return (
+    <label className="slider" title={title}>
+      <span>{label}</span>
+      <input type="range" min={min} max={max} step={1} value={value} onChange={(e) => onChange(Number(e.target.value))} onPointerDown={(e) => e.stopPropagation()} />
+    </label>
+  )
+}
 
 export function ViewBar() {
   const ui = useStore((s) => s.ui)
@@ -14,15 +23,19 @@ export function ViewBar() {
           <button key={v} className={ui.view === v ? 'on' : ''} onClick={() => setUi({ view: v, viewNonce: ui.viewNonce + 1 })}>{label}</button>
         ))}
       </div>
-      <div className="seg">
-        {/* Drawing aid only: heights and spacing are true, the out-of-level is drawn k times bigger than life. */}
-        <button
-          title="Vertical stretch: the out-of-level is drawn this many times bigger than life so inches show on a 260' roof. Heights, tags and colors are true."
-          onClick={() => setUi({ exaggeration: STRETCH_STEPS[(STRETCH_STEPS.indexOf(ui.exaggeration) + 1) % STRETCH_STEPS.length] })}
-        >
-          {ui.exaggeration === 1 ? 'TRUE SCALE' : `STRETCH ×${ui.exaggeration}`}
-        </button>
-      </div>
+      {/* Drawing aid only: heights and spacing are true, the out-of-level is drawn k times bigger than life. */}
+      <Slider
+        label={ui.exaggeration === 1 ? 'MAGNIFY OFF' : `MAGNIFY ×${ui.exaggeration}`}
+        value={ui.exaggeration} min={1} max={MAGNIFY_MAX}
+        title="Magnifies the out-of-level in the 3D view so inches show on a 260' roof. Heights, tags and colors stay true."
+        onChange={(v) => setUi({ exaggeration: v })}
+      />
+      <Slider
+        label={`SIM SPEED ${ui.timeScale}×`}
+        value={ui.timeScale} min={1} max={TIME_SCALE_MAX}
+        title="How fast the sim clock runs while you hold GO or a winch switch"
+        onChange={(v) => setUi({ timeScale: v })}
+      />
     </div>
   )
 }
