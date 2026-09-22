@@ -6,6 +6,7 @@ import { TowerGrid } from './components/TowerGrid'
 import { Keypad } from './components/Keypad'
 import { Paddle } from './components/Paddle'
 import { Settings } from './components/Settings'
+import { LevelPanel } from './components/LevelPanel'
 import { Hotkeys } from './components/Hotkeys'
 
 const Gear = () => (
@@ -31,6 +32,7 @@ export default function App() {
             className="danger"
             onClick={() => confirm('Master reset: roof back on the deck, learned winch speeds forgotten, all switches up, camera reset. Settings are kept. (Ctrl+Z brings the lift back.)') && masterReset()}
           >RESET</button>
+          <button onClick={() => openSheet('level')}>BUMPS</button>
           <button className="icon" title="Settings" aria-label="Settings" onClick={() => openSheet('settings')}><Gear /></button>
         </nav>
       </header>
@@ -52,13 +54,13 @@ export default function App() {
         <Paddle />
       </section>
 
-      {sheet === 'settings' && (
+      {sheet && (
         <div className="sheet">
           <div className="sheet-head">
-            <h2>Settings</h2>
+            <h2>{sheet === 'level' ? 'Bump list' : 'Settings'}</h2>
             <button onClick={() => openSheet(null)}>CLOSE ✕</button>
           </div>
-          <Settings />
+          {sheet === 'level' ? <LevelPanel /> : <Settings />}
         </div>
       )}
     </div>

@@ -111,7 +111,7 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 .cell.warn { border-color: var(--warn); }
 .cell.stop { border-color: var(--stop); box-shadow: inset 0 0 14px rgba(239, 68, 68, 0.45), 0 0 8px rgba(239, 68, 68, 0.5); }
 .cell.off { background: #12171e; }
-.cell.off .winch-num, .cell.off .cell-load, .cell.off .cell-speed { opacity: 0.55; }
+.cell.off .winch-num, .cell.off .cell-load { opacity: 0.55; }
 .cell-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .cell-dev { font-family: var(--cond); font-size: 17px; font-weight: 800; white-space: nowrap; }
 /* The height is the field. It always stays white: an estimate goes italic with an EST tag. */
@@ -126,12 +126,11 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 .cell-height.editing::after { content: ''; flex: none; width: 2px; height: 0.95em; margin-left: 2px; background: var(--text); border: 0; padding: 0; animation: caret 1s steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
 .cell.selected { outline: 2.5px solid var(--accent); outline-offset: 1px; }
-.cell-load, .cell-speed { display: flex; align-items: baseline; gap: 3px; font-size: 12px; color: var(--dim); white-space: nowrap; }
-.cell-load b, .cell-speed b { font-family: var(--cond); font-size: 14px; color: var(--text); }
-.cell-load i, .cell-speed i { font-style: normal; margin-left: auto; }
+.cell-load { display: flex; align-items: baseline; gap: 3px; font-size: 12px; color: var(--dim); white-space: nowrap; }
+.cell-load b { font-family: var(--cond); font-size: 14px; color: var(--text); }
+.cell-load i { font-style: normal; margin-left: auto; }
 .cell-load.warm i { color: var(--warn); font-weight: 700; }
 .cell-load.over i { color: var(--stop); font-weight: 800; }
-.cell-speed i.lag { color: #f97316; font-weight: 700; }
 .switch { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; width: 100%; margin-top: 3px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
 .switch button { border: 0; border-radius: 0; padding: 5px 0; font-size: 10px; line-height: 1; color: var(--dim); background: #10151c; touch-action: none; }
 .switch button + button { border-left: 1px solid var(--line); }

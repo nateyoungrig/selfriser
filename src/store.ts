@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { defaultRigId, getRig } from './rigs'
 import type { PowerSpec, Rig, WinchSpec } from './rigs/types'
+import { corrections, type LevelTarget } from './lib/level'
 import { towerLoads, type LoadOverrides } from './lib/loads'
 import { calibrate, runTravel, step, type SimModel, type Switch } from './lib/sim'
 import type { Direction } from './lib/winch'
@@ -46,7 +47,7 @@ export interface RigSettings {
 }
 
 export type ViewName = 'iso' | 'front' | 'side' | 'plan'
-export type SheetName = 'settings' | null
+export type SheetName = 'level' | 'settings' | null
 
 interface Ui {
   view: ViewName
@@ -56,6 +57,8 @@ interface Ui {
   exaggeration: number
   /** Sim clock multiplier while holding GO or a switch. */
   timeScale: number
+  /** Which height the bump list levels to. */
+  levelTarget: LevelTarget
 }
 
 interface State {
@@ -92,6 +95,8 @@ interface State {
   redo(): void
   masterReset(): void
   newLift(): void
+  /** Pretend the bump list was done: heights jump to level and the stop is logged. */
+  applyCorrection(target: LevelTarget): void
   resetCalibration(): void
   patchSettings(patch: RigSettings): void
   resetSettings(): void
@@ -237,7 +242,7 @@ export const useStore = create<State>()(
         winchSwitch: {},
         past: {},
         future: {},
-        ui: { view: 'iso', viewNonce: 0, exaggeration: 5, timeScale: 1 },
+        ui: { view: 'iso', viewNonce: 0, exaggeration: 5, timeScale: 1, levelTarget: 'median' },
         selected: null,
         entryText: '',
         sheet: null,
@@ -289,6 +294,12 @@ export const useStore = create<State>()(
           if (!dirs.some(Boolean)) return null
           const s = readyToRun(session)
           return afterRun(s, step(c.model, s.predictedIn, dirs, dtSec), dtSec, dirs)
+        }),
+        applyCorrection: (target) => edit(null, (session) => {
+          const h = displayHeights(session)
+          const fix = corrections(h, target)
+          const leveled = h.map((v, i) => v + fix[i])
+          return committed({ ...session, predictedIn: leveled, enteredIn: leveled.map(() => null), runSeconds: 0 }, `Leveled to ${target} (sim)`, false)
         }),
         newLift: () => edit(null, (s, c) => ({ ...freshSession(c.rig), calibration: s.calibration })),
         resetCalibration: () => edit(null, (s, c) => ({ ...s, calibration: c.rig.towers.map(() => 1) })),

@@ -1,5 +1,4 @@
 import { useEffect, useMemo } from 'react'
-import { readouts } from '../lib/sim'
 import { formatCompact, formatDeltaCompact } from '../lib/units'
 import { useStore } from '../store'
 import { deviationColor, loadColor, signedPct } from './colors'
@@ -13,16 +12,13 @@ function ranks(values: number[], tolFt = 1): number[] {
   return values.map((v) => unique.findIndex((u) => Math.abs(u - v) <= tolFt))
 }
 
-/** A winch lagging the fastest one by more than this is called out. */
-const LAG_FLAG_PCT = 1.5
-
 /**
  * One card per winch, laid out in plan. Each card carries what the crew asks about a winch
- * during a lift: where it is, how far off average, what it is carrying and whether it is
- * falling behind the pack, plus its selector switch.
+ * during a lift: where it is, how far off average and what it is carrying, plus its selector
+ * switch.
  */
 export function TowerGrid() {
-  const { rig, session, model, switches, heightsIn, report, loadsLb, overPct, ratedPct } = useLive()
+  const { rig, session, switches, heightsIn, report, loadsLb, overPct, ratedPct } = useLive()
   const selected = useStore((s) => s.selected)
   const entryText = useStore((s) => s.entryText)
   const select = useStore((s) => s.select)
@@ -35,14 +31,6 @@ export function TowerGrid() {
   const nCols = Math.max(...cols) + 1
   const ran = session.runSeconds > 0
 
-  // Each winch's speed in its own switch direction (OFF winches shown as if going up), and its
-  // lag behind the fastest running winch.
-  const speed = useMemo(() => {
-    const up = readouts(model, heightsIn, 1), down = readouts(model, heightsIn, -1)
-    const fpm = switches.map((sw, i) => (sw === -1 ? down[i] : up[i]).roofFpm)
-    const fastest = Math.max(...fpm)
-    return { fpm, lagPct: fpm.map((v) => ((fastest - v) / fastest) * 100) }
-  }, [model, heightsIn, switches])
   const totalKips = loadsLb.reduce((s, v) => s + v, 0) / 1000
 
   // Cards grouped by stage row so a narrow screen can wrap each row on its own.
@@ -62,7 +50,6 @@ export function TowerGrid() {
             const dev = report.devIn[i]
             const devColor = deviationColor(dev, rig.tolerance.stopIn)
             const estimated = ran && session.enteredIn[i] === null
-            const lag = speed.lagPct[i]
             // Bar grows up from center when high, down when low; full height = stop tolerance.
             const fill = Math.min(1, Math.abs(dev) / rig.tolerance.stopIn) * 50
             return (
@@ -89,10 +76,6 @@ export function TowerGrid() {
                 >
                   <b style={{ color: ratedPct[i] > 100 ? 'var(--stop)' : loadColor(overPct[i]) }}>{(loadsLb[i] / 1000).toFixed(1)}k</b>
                   <i>{Math.round(ratedPct[i])}%</i>
-                </span>
-                <span className="cell-speed" title="Roof speed at this winch in its switch direction, and how far it lags the fastest winch">
-                  <b>{speed.fpm[i].toFixed(1)}</b> fpm
-                  <i className={lag > LAG_FLAG_PCT ? 'lag' : ''}>{lag > 0.05 ? `−${lag.toFixed(1)}%` : '='}</i>
                 </span>
                 <SwitchControl i={i} value={switches[i]} size="large" />
               </div>
