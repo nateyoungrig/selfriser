@@ -261,18 +261,16 @@ function TowerMarker({ rig, layout, i, shownFt, meanFt, report, ghostFt, selecte
 }
 
 function Rig3D() {
-  const { rig, session, winchOn, heightsIn, report, overPct } = useLive()
+  const { rig, switches, report, overPct } = useLive()
   const view = useStore((s) => s.ui.view)
   const nonce = useStore((s) => s.ui.viewNonce)
   const k = useStore((s) => s.ui.exaggeration)
-  const showSurface = useStore((s) => s.ui.showSurface)
   const selected = useStore((s) => s.selected)
   const layout = useMemo(() => buildLayout(rig), [rig])
 
   // True average height, deviations stretched k times so inches read on a 260 ft roof.
   const meanFt = report.meanIn / 12
   const shownFt = useMemo(() => report.devIn.map((d) => (report.meanIn + k * d) / 12), [report, k])
-  const ran = session.runSeconds > 0
 
   const world = (n: Node): [number, number, number] => [n.x - layout.cx, interpolate(n.phi, shownFt), n.y - layout.cy]
   const hw = (layout.x1 - layout.x0) / 2, hd = (layout.y1 - layout.y0) / 2
@@ -300,7 +298,7 @@ function Rig3D() {
         color="#e5e7eb" lineWidth={1} dashed dashSize={3} gapSize={3} transparent opacity={0.55}
       />
 
-      {showSurface && <ContourSurface layout={layout} shownFt={shownFt} devIn={report.devIn} stopIn={rig.tolerance.stopIn} />}
+      <ContourSurface layout={layout} shownFt={shownFt} devIn={report.devIn} stopIn={rig.tolerance.stopIn} />
 
       {layout.members.map((nodes, m) => (
         <Line key={rig.members[m].id} points={nodes.map(world)} color="#dbe2ea" lineWidth={rig.members[m].kind === 'main' ? 2.5 : 1.5} toneMapped={false} />
@@ -319,9 +317,8 @@ function Rig3D() {
       {rig.towers.map((t, i) => (
         <TowerMarker
           key={t.id} rig={rig} layout={layout} i={i} report={report} meanFt={meanFt} shownFt={shownFt[i]} selected={selected === i}
-          overPct={overPct[i]} on={winchOn[i]}
-          ghostFt={ran && session.enteredIn[i] !== null && Math.abs(session.predictedIn[i] - heightsIn[i]) > 0.25
-            ? (report.meanIn + k * (session.predictedIn[i] - report.meanIn)) / 12 : null}
+          overPct={overPct[i]} on={switches[i] !== 0}
+          ghostFt={null}
         />
       ))}
     </>

@@ -7,39 +7,37 @@ First rig: EDC Orlando Stage 2 (Stage FX, 12 towers / 12 four-ton pulley winches
 
 ## Using it on a lift
 
-1. **Float and level.** Tap any tower, type `5'`, hit **SET ALL TO THIS**, then **LOG STOP**.
-2. **Run.** Hold **UP** in the app while you hold the real paddle. Every winch in the sim runs at its
-   own modeled speed, so you watch the heavy downstage/offstage towers fall behind. The timer and
-   travel readout let you match the real run. `+5'` / `+10'` jump ahead without waiting.
+1. **Float and level.** Tap any tower, type `5'`, hit **SET ALL TO THIS**.
+2. **Run.** Hold **GO** in the app while you hold the real paddle. Every winch runs in its own switch
+   direction at its own modeled speed, so you watch the heavy downstage/offstage towers fall behind.
 3. **Stop and measure.** Tap a tower, type the real number (`23'4 1/2`, `23 4.5`, `280.5"` all work),
-   **NEXT ▶** to walk the towers. The render updates on every keystroke. Towers you haven't measured
-   yet keep their sim estimate (shown in italics with a `~`).
-4. **LOG STOP.** The stop is timestamped into the log, and the sim compares what it predicted with
-   what you measured and learns a per-winch speed correction, so the next prediction is better.
-5. **LEVELING** is the roadmap back to level: which winches to bump, which way, how far, and about
-   how many seconds on the button. "Fewest moves" brings strays back to the pack.
+   **NEXT ▶** to walk the towers. The render updates on every keystroke. Towers you haven't typed
+   keep their sim estimate (italic). The next time you run, what's on screen becomes the new baseline
+   and the sim compares what it predicted with what you measured to learn a per-winch speed correction.
+4. **Bump.** Each winch has a ▲ / ○ / ▼ switch. Tap ▲ or ▼ for one bump that way (1" by default,
+   in Settings), hold it to run that winch alone. Pick a tower and the big paddle buttons do the same
+   for that winch.
 
-### Running winches
+### Controls
 
-- **UP / DOWN** are pinned to the bottom of the screen and never move. With no tower picked they are
-  the master: every winch switched **ON** runs. Pick a tower and they run that winch alone.
-- Every tower cell (and winch table row) has an **ON / OFF** switch. OFF winches sit on their brakes
-  while the rest run. **ALL ON / ALL OFF** flips the lot.
-- The **Winches** table on the main screen shows, per winch: load, load vs its level-roof share,
-  percent of winch rating, speed, lag behind the fastest winch, volts, slip, drum layer and the
-  learned speed correction.
+- **GO** (hold) runs every winch in its switch direction; ○ (off) winches sit on their brakes.
+  **ALL ▲ / ALL OFF / ALL ▼** set every switch at once.
+- The **Winches** table shows, per winch: load, percent of rating, load vs its level-roof share,
+  speed, and lag behind the fastest winch.
 - **Load %** comes from tower positions: a tower riding above its neighbors picks load up through the
   truss (red, `LD +18%`), one riding low sheds it (blue). Tower columns in the 3D view take the same
-  color. Over 100% of winch rating shows red in the table.
-- **↶ / ↷** undo and redo anything (entries, runs, logged stops, even a master reset).
-- **RESET** puts the roof back on the deck, clears the log and learned speeds, turns every winch on
-  and re-frames the camera. Setup values are kept.
+  color.
+- **↶ / ↷** undo and redo anything, including a reset.
+- **RESET** puts the roof back on the deck, forgets learned speeds, sets every switch to ▲ and
+  re-frames the camera. Settings are kept.
 
 | Keys | |
 |---|---|
-| `↑` `↓` (hold) | run up / down - master, or the picked winch alone |
+| `Space` / `Enter` (hold) | GO |
+| `↑` `↓` (hold) | master: flips every switch that isn't off to that direction and runs |
+| `↑` `↓` with a winch picked | tap = one bump that way, hold = run it alone |
 | `←` `→` | pick previous / next winch, `Esc` back to master |
-| `T` / `Shift+T` | picked winch on/off / all winches on |
+| `T` / `Shift+T` | cycle the picked switch ▲ ○ ▼ / all off |
 | `Ctrl+Z`, `Ctrl+Y` or `Ctrl+Shift+Z` | undo, redo |
 | `W` `A` `S` `D`, `Q` `E`, `Shift` | fly the camera over the deck, down / up, faster |
 | left-drag, right-drag, wheel | pan, orbit, zoom (touch: one finger pans, two fingers zoom + orbit) |
@@ -55,6 +53,7 @@ First rig: EDC Orlando Stage 2 (Stage FX, 12 towers / 12 four-ton pulley winches
   sleeve block on its tower.
 - **TWEAK ×N** stretches the out-of-level so inches are visible on a 264 ft roof. Average height stays true.
 - Views: ISO, FRONT (from the audience), SIDE (from stage right), PLAN (upstage at top). Tap a view again to re-frame.
+- Towers are 80'; max trim defaults to 66' (Settings).
 
 ## The sim math (`src/lib`)
 
@@ -75,7 +74,7 @@ Fixed-speed 3-phase winches all get the same "go", but they don't turn the same 
   win if you have engineering reactions or load cells.
 
 Everything marked ASSUMED in the rig file (line
-speed, motor slip, drum size, feeder runs, unit weights) is editable under **SETUP**.
+speed, motor slip, drum size, feeder runs, unit weights) is editable under **Settings** (gear icon).
 
 ## Adding another system
 
@@ -95,7 +94,7 @@ npm run build      # static site in dist/selfriser/
 ### Live: https://pickplayground.com/selfriser/
 
 Open it on the phone once with signal and "Add to Home Screen". After that it is an installed,
-offline app, and the log lives on the device.
+offline app, and the lift state lives on the device.
 
 ```
 npm run deploy     # build + push to Cloudflare (wrangler must be logged in)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { edcoStage2 as rig } from '../rigs/edco-stage2'
 import { analyzeLevel } from './level'
 import { towerLoads } from './loads'
-import { calibrate, forecast, runTravel, step, type SimModel } from './sim'
+import { allSwitches, calibrate, forecast, runTravel, step, type SimModel, type Switch } from './sim'
 import { drumLayer, winchSpeed, type WinchState } from './winch'
 
 const base: WinchState = { towerLoadLb: 12000, heightIn: 60, feederFt: 100, ropeOnDrumAtZeroFt: 15, calibration: 1 }
@@ -73,15 +73,22 @@ describe('sim', () => {
     expect(step(model, rig.towers.map(() => trim - 0.5), 1, 5).every((v) => v === trim)).toBe(true)
   })
 
-  it('winches switched off hold position while the rest run', () => {
-    const active = rig.towers.map((_, i) => i !== idx('US2'))
-    const h = step(model, level, 1, 2, active)
+  it('each winch follows its own switch: off holds, up and down run together', () => {
+    const sw = allSwitches(12, 1)
+    sw[idx('US2')] = 0
+    sw[idx('DS5')] = -1
+    const h = step(model, level, sw, 2)
     expect(h[idx('US2')]).toBe(60)
     expect(h[idx('US1')]).toBeGreaterThan(62)
-    const solo = runTravel(model, level, 1, 6, rig.towers.map((_, i) => i === idx('DS4')))
-    expect(solo.heightsIn[idx('DS4')] - 60).toBeGreaterThanOrEqual(6)
-    expect(solo.heightsIn.filter((v) => v !== 60)).toHaveLength(1)
-    expect(runTravel(model, level, 1, 6, rig.towers.map(() => false)).seconds).toBe(0)
+    expect(h[idx('DS5')]).toBeLessThan(58)
+    const solo: Switch[] = allSwitches(12, 0)
+    solo[idx('DS4')] = 1
+    const bump = runTravel(model, level, solo, 1)
+    expect(bump.heightsIn[idx('DS4')] - 60).toBeGreaterThanOrEqual(1)
+    expect(bump.heightsIn[idx('DS4')] - 60).toBeLessThan(1.5)
+    expect(bump.heightsIn.filter((v) => v !== 60)).toHaveLength(1)
+    expect(runTravel(model, level, allSwitches(12, 0), 6).seconds).toBe(0)
+    expect(forecast(model, level, allSwitches(12, 0)).warnAfterIn).toBeNull()
   })
 
   it('forecasts warn before stop', () => {

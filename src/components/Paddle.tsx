@@ -1,54 +1,78 @@
 import { useEffect } from 'react'
-import { startRun, stopRun } from '../hold'
-import { formatCompact } from '../lib/units'
+import { pressLocal, releaseLocal, startRun, stopRun } from '../hold'
+import { formatCompact, formatDeltaCompact } from '../lib/units'
 import type { Direction } from '../lib/winch'
 import { useActive, useStore } from '../store'
 
-const SCALES = [1, 2, 5, 10]
+const POS = { 1: '▲', 0: '○', '-1': '▼' } as const
 
 /**
- * The sim's pickle, pinned to the bottom so UP and DOWN never move. With a tower picked it runs
- * that winch alone; otherwise it is the master and runs every winch that is switched on.
+ * The sim's pickle, pinned to the bottom so the buttons never move. Master: GO runs every winch
+ * in its own switch direction. With a tower picked, big local UP / DOWN for that winch alone
+ * (tap = one bump, hold = run).
  */
 export function Paddle() {
-  const { rig, session, winchOn } = useActive()
-  const timeScale = useStore((s) => s.ui.timeScale)
+  const { rig, session, switches } = useActive()
   const running = useStore((s) => s.running)
   const selected = useStore((s) => s.selected)
-  const { setUi, simJump, setAllWinches } = useStore.getState()
+  const setAllSwitches = useStore((s) => s.setAllSwitches)
   useEffect(() => stopRun, [])
 
-  const mask = selected !== null ? rig.towers.map((_, i) => i === selected) : winchOn
-  const moved = mask.map((on, i) => (on ? session.predictedIn[i] - session.baselineIn[i] : null)).filter((v): v is number => v !== null)
+  const moving = switches.map((sw, i) => (selected !== null ? i === selected : sw !== 0))
+  const moved = session.predictedIn.map((v, i) => v - session.baselineIn[i]).filter((_, i) => moving[i])
   const travel = moved.length ? moved.reduce((s, v) => s + v, 0) / moved.length : 0
   const mm = Math.floor(session.runSeconds / 60), ss = Math.floor(session.runSeconds % 60)
-  const onCount = winchOn.filter(Boolean).length
-  const who = selected !== null ? `${rig.towers[selected].label} ONLY` : onCount === rig.towers.length ? 'ALL WINCHES' : `${onCount} OF ${rig.towers.length} ON`
+  const ups = switches.filter((s) => s === 1).length, downs = switches.filter((s) => s === -1).length
+  const who = ups && downs ? `${ups}▲ ${downs}▼` : ups === rig.towers.length ? 'ALL ▲' : downs === rig.towers.length ? 'ALL ▼' : ups ? `${ups} OF ${rig.towers.length} ▲` : downs ? `${downs} OF ${rig.towers.length} ▼` : 'ALL OFF'
 
-  const paddleProps = (dir: Direction) => ({
-    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); startRun(dir) },
-    onPointerUp: stopRun, onPointerCancel: stopRun, onLostPointerCapture: stopRun,
+  const release = () => stopRun()
+  const goProps = {
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); startRun(switches) },
+    onPointerUp: release, onPointerCancel: release, onLostPointerCapture: release,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  }
+  const localProps = (dir: Direction) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); pressLocal(selected!, dir, rig.towers.length) },
+    onPointerUp: releaseLocal, onPointerCancel: releaseLocal, onLostPointerCapture: releaseLocal,
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   })
 
-  return (
-    <div className={`paddle ${selected !== null ? 'solo' : ''}`}>
-      <div className="jumps">
-        <button onClick={() => simJump(-1, 120)}>-10'</button>
-        <button onClick={() => simJump(-1, 60)}>-5'</button>
-        <button className="wide" onClick={() => setAllWinches(onCount !== rig.towers.length)}>{onCount === rig.towers.length ? 'ALL OFF' : 'ALL ON'}</button>
-        <button onClick={() => simJump(1, 60)}>+5'</button>
-        <button onClick={() => simJump(1, 120)}>+10'</button>
-      </div>
-      <div className="paddle-main">
-        <button className={`run down ${running && session.dir === -1 ? 'on' : ''}`} {...paddleProps(-1)}>▼ DOWN</button>
-        <div className="paddle-readout">
-          <em>{who}</em>
-          <b>{mm}:{String(ss).padStart(2, '0')}</b>
-          <span>{travel >= 0 ? '+' : '-'}{formatCompact(Math.abs(travel), 1)}</span>
-          <button onClick={() => setUi({ timeScale: SCALES[(SCALES.indexOf(timeScale) + 1) % SCALES.length] })}>{timeScale}× speed</button>
+  const readout = (label: string) => (
+    <div className="paddle-readout">
+      <em>{label}</em>
+      <b>{mm}:{String(ss).padStart(2, '0')}</b>
+      <span>{travel >= 0 ? '+' : '-'}{formatCompact(Math.abs(travel), 1)}</span>
+    </div>
+  )
+
+  if (selected !== null) {
+    const t = rig.towers[selected]
+    return (
+      <div className="paddle solo">
+        <div className="jumps">
+          <span className="jumps-note">{t.label} switch: {POS[String(switches[selected]) as keyof typeof POS]} &middot; tap = bump {formatDeltaCompact(rig.bumpIn, 4).replace('+', '')}, hold = run</span>
         </div>
-        <button className={`run up ${running && session.dir === 1 ? 'on' : ''}`} {...paddleProps(1)}>▲ UP</button>
+        <div className="paddle-main">
+          <button className={`run down ${running && session.dir === -1 ? 'on' : ''}`} {...localProps(-1)}>▼ {t.label} DOWN</button>
+          {readout(`${t.label} ONLY`)}
+          <button className={`run up ${running && session.dir === 1 ? 'on' : ''}`} {...localProps(1)}>▲ {t.label} UP</button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="paddle">
+      <div className="jumps">
+        <button className={ups === rig.towers.length ? 'on' : ''} onClick={() => setAllSwitches(1)}>ALL ▲</button>
+        <button className={!ups && !downs ? 'on' : ''} onClick={() => setAllSwitches(0)}>ALL OFF</button>
+        <button className={downs === rig.towers.length ? 'on' : ''} onClick={() => setAllSwitches(-1)}>ALL ▼</button>
+      </div>
+      <div className="paddle-main go">
+        <button className={`run go ${running ? 'on' : ''} ${!ups && !downs ? 'idle' : ''}`} {...goProps}>
+          {!ups && !downs ? 'ALL SWITCHES OFF' : `GO  ${ups ? `${ups}▲` : ''} ${downs ? `${downs}▼` : ''}`}
+        </button>
+        {readout(who)}
       </div>
     </div>
   )

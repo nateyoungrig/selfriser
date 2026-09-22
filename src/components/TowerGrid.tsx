@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { formatCompact, formatDeltaCompact } from '../lib/units'
 import { useStore } from '../store'
 import { deviationColor, loadColor, signedPct } from './colors'
+import { SwitchControl } from './SwitchControl'
 import { useLive } from './useLive'
 
 /** Rank positions so the cells sit like the plan view: upstage on top, stage right on the left. */
@@ -12,9 +13,9 @@ function ranks(values: number[], tolFt = 1): number[] {
 }
 
 export function TowerGrid() {
-  const { rig, session, winchOn, heightsIn, report, overPct, ratedPct } = useLive()
+  const { rig, session, switches, heightsIn, report, overPct, ratedPct } = useLive()
   const selected = useStore((s) => s.selected)
-  const { select, toggleWinch } = useStore.getState()
+  const select = useStore((s) => s.select)
   const cols = useMemo(() => ranks(rig.towers.map((t) => t.x)), [rig])
   const rows = useMemo(() => ranks(rig.towers.map((t) => t.y)), [rig])
   const ran = session.runSeconds > 0
@@ -31,7 +32,7 @@ export function TowerGrid() {
           return (
             <div
               key={t.id} role="button" tabIndex={0}
-              className={`cell ${report.towerStatus[i]} ${selected === i ? 'selected' : ''} ${estimated ? 'estimated' : ''} ${winchOn[i] ? '' : 'off'}`}
+              className={`cell ${report.towerStatus[i]} ${selected === i ? 'selected' : ''} ${estimated ? 'estimated' : ''} ${switches[i] === 0 ? 'off' : ''}`}
               style={{ gridColumn: cols[i] + 1, gridRow: rows[i] + 1 }}
               onClick={() => select(selected === i ? null : i)}
             >
@@ -42,10 +43,7 @@ export function TowerGrid() {
               <span className="cell-load" title={`${Math.round(ratedPct[i])}% of winch rating, ${signedPct(overPct[i])} vs its level share`} style={{ color: ratedPct[i] > 100 ? 'var(--stop)' : loadColor(overPct[i]) }}>
                 LD {signedPct(overPct[i])}
               </span>
-              <button
-                className={`winch-toggle ${winchOn[i] ? 'on' : ''}`} title={winchOn[i] ? 'Winch on - tap to switch off' : 'Winch off - tap to switch on'}
-                onClick={(e) => { e.stopPropagation(); toggleWinch(i) }}
-              >{winchOn[i] ? 'ON' : 'OFF'}</button>
+              <SwitchControl i={i} value={switches[i]} />
             </div>
           )
         })}

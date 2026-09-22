@@ -24,7 +24,7 @@ const POWER_FIELDS: [keyof PowerSpec, string, string][] = [
 export function Settings() {
   const { rig, settings } = useActive()
   const rigId = useStore((s) => s.rigId)
-  const { patchSettings: patch, resetSettings, resetCalibration, setRig } = useStore.getState()
+  const { patchSettings: patch, resetSettings, setRig } = useStore.getState()
   const base = getRig(rigId)
   const loads = settings.loads ?? {}
   const band = loads.loadBandKips === undefined ? base.loadBandKips : loads.loadBandKips
@@ -45,6 +45,7 @@ export function Settings() {
         <NumberField label="Watch (yellow) at" unit="in" value={rig.tolerance.warnIn} base={base.tolerance.warnIn} onChange={(v) => patch({ tolerance: { ...rig.tolerance, warnIn: v } })} />
         <NumberField label="Stop (red) at" unit="in" value={rig.tolerance.stopIn} base={base.tolerance.stopIn} onChange={(v) => patch({ tolerance: { ...rig.tolerance, stopIn: v } })} />
         <NumberField label="Max trim" unit="ft" value={rig.maxTrimFt} base={base.maxTrimFt} onChange={(v) => patch({ maxTrimFt: v })} />
+        <NumberField label="One bump (tap on a winch switch)" unit="in" value={rig.bumpIn} base={base.bumpIn} onChange={(v) => patch({ bumpIn: v })} />
       </div>
 
       <h3>Winches</h3>
@@ -115,7 +116,6 @@ export function Settings() {
 
       <h3>Reset</h3>
       <div className="row">
-        <button onClick={() => confirm('Forget the per-winch speed corrections learned from logged stops?') && resetCalibration()}>FORGET LEARNED WINCH SPEEDS</button>
         <button className="danger" onClick={() => confirm('Put every setting back to the rig file values?') && resetSettings()}>RESET ALL SETTINGS</button>
       </div>
     </div>

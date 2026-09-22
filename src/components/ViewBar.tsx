@@ -22,7 +22,6 @@ export function ViewBar() {
         >
           TWEAK ×{ui.exaggeration}
         </button>
-        <button className={ui.showSurface ? 'on' : ''} onClick={() => setUi({ showSurface: !ui.showSurface })}>PLOT</button>
       </div>
     </div>
   )

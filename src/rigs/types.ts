@@ -84,5 +84,7 @@ export interface Rig {
   power: PowerSpec
   towerHeightFt: number
   maxTrimFt: number
+  /** Travel of one tap on a winch's local UP / DOWN switch, inches. */
+  bumpIn: number
   tolerance: { warnIn: number; stopIn: number }
 }

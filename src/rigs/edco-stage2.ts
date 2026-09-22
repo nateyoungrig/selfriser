@@ -74,7 +74,9 @@ export const edcoStage2: Rig = {
     ropeDiaIn: 0.625,
   },
   power: { supplyVolts: 480, feederOhmsPerKft: 1.24 },
-  towerHeightFt: 76,
-  maxTrimFt: 62,
+  // Per Nate: 80' towers. Max trim leaves headroom for the head block and sleeve block.
+  towerHeightFt: 80,
+  maxTrimFt: 66,
+  bumpIn: 1,
   tolerance: { warnIn: 3, stopIn: 6 },
 }

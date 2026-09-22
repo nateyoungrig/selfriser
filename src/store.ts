@@ -2,9 +2,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { defaultRigId, getRig } from './rigs'
 import type { PowerSpec, Rig, WinchSpec } from './rigs/types'
-import { corrections, type LevelTarget } from './lib/level'
 import { towerLoads, type LoadOverrides } from './lib/loads'
-import { calibrate, runTravel, step, type SimModel } from './lib/sim'
+import { calibrate, runTravel, step, type SimModel, type Switch } from './lib/sim'
 import type { Direction } from './lib/winch'
 
 export interface LogEntry {
@@ -29,7 +28,7 @@ export interface Session {
   enteredIn: (number | null)[]
   runSeconds: number
   dir: Direction | 0
-  /** Some of this run moved only part of the winches (individual bumps). */
+  /** Some of this run wasn't every winch moving the same way (bumps, switches off or mixed). */
   soloRun?: boolean
   calibration: number[]
   log: LogEntry[]
@@ -41,29 +40,27 @@ export interface RigSettings {
   power?: Partial<PowerSpec>
   couplingLbPerIn?: number
   maxTrimFt?: number
+  bumpIn?: number
   towers?: Record<string, { label?: string; feederFt?: number; ropeOnDrumAtZeroFt?: number }>
   loads?: LoadOverrides
 }
 
 export type ViewName = 'iso' | 'front' | 'side' | 'plan'
-export type SheetName = 'log' | 'level' | 'settings' | null
+export type SheetName = 'settings' | null
 
 interface Ui {
   view: ViewName
   /** Bumped to re-frame the camera even when the view name doesn't change. */
   viewNonce: number
   exaggeration: number
-  timeScale: number
-  levelTarget: LevelTarget
-  showSurface: boolean
 }
 
 interface State {
   rigId: string
   sessions: Record<string, Session>
   settings: Record<string, RigSettings>
-  /** Per rig: which winches are switched on at the paddle. Missing = all on. */
-  winchOn: Record<string, boolean[]>
+  /** Per rig: each winch's selector switch (1 up, 0 off, -1 down). Missing = all up. */
+  winchSwitch: Record<string, Switch[]>
   /** Undo / redo stacks per rig (not persisted). */
   past: Record<string, Session[]>
   future: Record<string, Session[]>
@@ -79,19 +76,15 @@ interface State {
   setUi(patch: Partial<Ui>): void
   setEntry(i: number, inches: number | null): void
   setAll(inches: number): void
-  commit(note?: string, learn?: boolean): void
-  simStep(dir: Direction, dtSec: number): void
-  simJump(dir: Direction, travelIn: number): void
-  applyCorrection(target: LevelTarget): void
+  simStep(dirs: Switch[], dtSec: number): void
   setRunning(running: boolean): void
-  toggleWinch(i: number): void
-  setAllWinches(on: boolean): void
+  setSwitch(i: number, sw: Switch): void
+  setAllSwitches(sw: Switch): void
+  /** One tap on a winch's local switch: run that winch alone by the rig's bump distance. */
+  bump(i: number, dir: Direction): void
   undo(): void
   redo(): void
   masterReset(): void
-  setNote(entryId: string, note: string): void
-  restore(entryId: string): void
-  deleteEntry(entryId: string): void
   newLift(): void
   resetCalibration(): void
   patchSettings(patch: RigSettings): void
@@ -116,6 +109,7 @@ export function effectiveRig(rigId: string, settings: RigSettings | undefined): 
     power: { ...base.power, ...s.power },
     couplingLbPerIn: s.couplingLbPerIn ?? base.couplingLbPerIn,
     maxTrimFt: s.maxTrimFt ?? base.maxTrimFt,
+    bumpIn: s.bumpIn ?? base.bumpIn,
     towers: base.towers.map((t) => ({ ...t, ...s.towers?.[t.id] })),
   }
   rigCache = { id: rigId, settings, rig }
@@ -131,9 +125,22 @@ export function simModel(rig: Rig, loads: LoadOverrides | undefined, calibration
   return model
 }
 
-export function winchMask(rig: Rig, stored: boolean[] | undefined): boolean[] {
-  return stored && stored.length === rig.towers.length ? stored : rig.towers.map(() => true)
+export function winchSwitches(rig: Rig, stored: Switch[] | undefined): Switch[] {
+  return stored && stored.length === rig.towers.length ? stored : rig.towers.map(() => 1)
 }
+
+/** Sign of a run for the log: 1 / -1 when every moving winch went the same way, else 0 (mixed). */
+const runSign = (dirs: Switch[]): Direction | 0 => {
+  const moving = dirs.filter(Boolean)
+  return moving.length && moving.every((d) => d === moving[0]) ? moving[0] : 0
+}
+const afterRun = (s: Session, heightsIn: number[], seconds: number, dirs: Switch[]): Session => ({
+  ...s,
+  predictedIn: heightsIn,
+  runSeconds: s.runSeconds + seconds,
+  dir: s.runSeconds > 0 && s.dir !== runSign(dirs) ? 0 : runSign(dirs),
+  soloRun: s.soloRun || !dirs.every((d) => d === dirs[0]),
+})
 
 export const displayHeights = (s: Session) => s.enteredIn.map((e, i) => e ?? s.predictedIn[i])
 
@@ -182,7 +189,7 @@ export const useStore = create<State>()(
         }) as Partial<State>)
       }
 
-      /** Close out the current stop: log it, learn from it, and make it the new baseline. */
+      /** Close out a stop: the heights on screen become the new baseline, and the sim learns from what was measured. */
       const committed = (session: Session, note: string, learn: boolean): Session => {
         const heightsIn = displayHeights(session)
         const ran = session.runSeconds > 0
@@ -206,28 +213,21 @@ export const useStore = create<State>()(
           soloRun: false,
           // Individual bumps say nothing about how the winches track each other on a master run.
           calibration: learn && ran && !session.soloRun ? calibrate(session.calibration, session.baselineIn, session.predictedIn, session.enteredIn) : session.calibration,
-          log: [...session.log, entry],
+          log: [...session.log, entry].slice(-50),
         }
       }
       /** The paddle always starts from reality: fold pending measurements in before moving. */
       const readyToRun = (session: Session): Session =>
         session.enteredIn.some((e) => e !== null) ? committed(session, '', true) : session
 
-      /** Which winches a run moves: just the selected tower, otherwise every winch that is switched on. */
-      const runMask = (c: Ctx): boolean[] => {
-        const { selected, winchOn } = get()
-        if (selected !== null) return c.rig.towers.map((_, i) => i === selected)
-        return winchMask(c.rig, winchOn[c.rigId])
-      }
-
       return {
         rigId: defaultRigId,
         sessions: {},
         settings: {},
-        winchOn: {},
+        winchSwitch: {},
         past: {},
         future: {},
-        ui: { view: 'iso', viewNonce: 0, exaggeration: 20, timeScale: 1, levelTarget: 'median', showSurface: true },
+        ui: { view: 'iso', viewNonce: 0, exaggeration: 20 },
         selected: null,
         sheet: null,
         running: false,
@@ -240,23 +240,32 @@ export const useStore = create<State>()(
         select: (i) => set({ selected: i }),
         openSheet: (sheet) => set({ sheet, selected: null }),
         setUi: (patch) => set((st) => ({ ui: { ...st.ui, ...patch } })),
-        toggleWinch: (i) => set((st) => {
+        setSwitch: (i, sw) => set((st) => {
           const c = ctx()
-          const mask = winchMask(c.rig, st.winchOn[c.rigId])
-          return { winchOn: { ...st.winchOn, [c.rigId]: mask.map((on, k) => (k === i ? !on : on)) } }
+          const cur = winchSwitches(c.rig, st.winchSwitch[c.rigId])
+          return { winchSwitch: { ...st.winchSwitch, [c.rigId]: cur.map((v, k) => (k === i ? sw : v)) } }
         }),
-        setAllWinches: (on) => set((st) => {
+        setAllSwitches: (sw) => set((st) => {
           const c = ctx()
-          return { winchOn: { ...st.winchOn, [c.rigId]: c.rig.towers.map(() => on) } }
+          return { winchSwitch: { ...st.winchSwitch, [c.rigId]: c.rig.towers.map(() => sw) } }
         }),
+        bump: (i, dir) => {
+          get().setSwitch(i, dir)
+          edit(null, (session, c) => {
+            const dirs = c.rig.towers.map((_, k): Switch => (k === i ? dir : 0))
+            const s = readyToRun(session)
+            const r = runTravel(c.model, s.predictedIn, dirs, c.rig.bumpIn)
+            return afterRun(s, r.heightsIn, r.seconds, dirs)
+          })
+        },
         /** Back to a roof on the deck: heights, log, learned speeds, winch switches and camera. Setup is kept. */
         masterReset: () => {
           edit(null, (_, c) => freshSession(c.rig))
           const c = ctx()
           set((st) => ({
-            winchOn: { ...st.winchOn, [c.rigId]: c.rig.towers.map(() => true) },
+            winchSwitch: { ...st.winchSwitch, [c.rigId]: c.rig.towers.map(() => 1) },
             selected: null,
-            ui: { ...st.ui, view: 'iso', viewNonce: st.ui.viewNonce + 1, timeScale: 1 },
+            ui: { ...st.ui, view: 'iso', viewNonce: st.ui.viewNonce + 1 },
           }))
         },
         undo: () => travel('past', 'future'),
@@ -264,32 +273,11 @@ export const useStore = create<State>()(
 
         setEntry: (i, inches) => edit(`entry:${i}`, (s) => ({ ...s, enteredIn: s.enteredIn.map((e, k) => (k === i ? inches : e)) })),
         setAll: (inches) => edit(null, (s) => ({ ...s, enteredIn: s.enteredIn.map(() => inches) })),
-        commit: (note = '', learn = true) => edit(null, (s) => committed(s, note, learn)),
-        simStep: (dir, dtSec) => edit(`run:${runCounter}`, (session, c) => {
-          const mask = runMask(c)
-          if (!mask.some(Boolean)) return null
+        simStep: (dirs, dtSec) => edit(`run:${runCounter}`, (session, c) => {
+          if (!dirs.some(Boolean)) return null
           const s = readyToRun(session)
-          return { ...s, predictedIn: step(c.model, s.predictedIn, dir, dtSec, mask), runSeconds: s.runSeconds + dtSec, dir, soloRun: s.soloRun || !mask.every(Boolean) }
+          return afterRun(s, step(c.model, s.predictedIn, dirs, dtSec), dtSec, dirs)
         }),
-        simJump: (dir, travelIn) => edit(null, (session, c) => {
-          const mask = runMask(c)
-          if (!mask.some(Boolean)) return null
-          const s = readyToRun(session)
-          const r = runTravel(c.model, s.predictedIn, dir, travelIn, mask)
-          return { ...s, predictedIn: r.heightsIn, runSeconds: s.runSeconds + r.seconds, dir, soloRun: s.soloRun || !mask.every(Boolean) }
-        }),
-        applyCorrection: (target) => edit(null, (session) => {
-          const h = displayHeights(session)
-          const fix = corrections(h, target)
-          const leveled = h.map((v, i) => v + fix[i])
-          return committed({ ...session, predictedIn: leveled, enteredIn: leveled.map(() => null), runSeconds: 0 }, `Leveled to ${target} (sim)`, false)
-        }),
-        setNote: (entryId, note) => edit(`note:${entryId}`, (s) => ({ ...s, log: s.log.map((e) => (e.id === entryId ? { ...e, note } : e)) })),
-        restore: (entryId) => edit(null, (s) => {
-          const entry = s.log.find((e) => e.id === entryId)
-          return entry ? { ...s, baselineIn: entry.heightsIn, predictedIn: entry.heightsIn, enteredIn: entry.heightsIn.map(() => null), runSeconds: 0, dir: 0, soloRun: false } : null
-        }),
-        deleteEntry: (entryId) => edit(null, (s) => ({ ...s, log: s.log.filter((e) => e.id !== entryId) })),
         newLift: () => edit(null, (s, c) => ({ ...freshSession(c.rig), calibration: s.calibration })),
         resetCalibration: () => edit(null, (s, c) => ({ ...s, calibration: c.rig.towers.map(() => 1) })),
 
@@ -311,7 +299,7 @@ export const useStore = create<State>()(
     },
     {
       name: 'selfriser-v1',
-      partialize: (st) => ({ rigId: st.rigId, sessions: st.sessions, settings: st.settings, winchOn: st.winchOn, ui: st.ui }),
+      partialize: (st) => ({ rigId: st.rigId, sessions: st.sessions, settings: st.settings, winchSwitch: st.winchSwitch, ui: st.ui }),
       merge: (saved, current) => {
         const persisted = (saved ?? {}) as Partial<State>
         return { ...current, ...persisted, ui: { ...current.ui, ...persisted.ui } }
@@ -333,6 +321,6 @@ export function useActive() {
     session = sessionCache.get(rigId) ?? freshSession(rig)
     sessionCache.set(rigId, session)
   }
-  const winchOn = winchMask(rig, useStore((s) => s.winchOn[rigId]))
-  return { rig, session, settings: settings ?? {}, model: simModel(rig, settings?.loads, session.calibration), winchOn }
+  const switches = winchSwitches(rig, useStore((s) => s.winchSwitch[rigId]))
+  return { rig, session, settings: settings ?? {}, model: simModel(rig, settings?.loads, session.calibration), switches }
 }

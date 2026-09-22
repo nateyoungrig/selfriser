@@ -25,32 +25,50 @@ export function readouts(model: SimModel, heightsIn: number[], dir: Direction): 
   )
 }
 
+/** Position of a winch's selector switch. */
+export type Switch = 1 | 0 | -1
+
+export const allSwitches = (n: number, s: Switch): Switch[] => Array(n).fill(s)
+const expand = (n: number, dirs: Direction | Switch[]): Switch[] => (typeof dirs === 'number' ? allSwitches(n, dirs) : dirs)
+
 /**
- * Advance the winches together, like holding the paddle for dtSec. Winches switched off in
- * `active` sit on their brakes and hold position.
+ * Advance the winches together for dtSec, like holding GO: each winch runs in its own switch
+ * direction, and a winch switched OFF sits on its brake.
  */
-export function step(model: SimModel, heightsIn: number[], dir: Direction, dtSec: number, active?: boolean[]): number[] {
+export function step(model: SimModel, heightsIn: number[], dirs: Direction | Switch[], dtSec: number): number[] {
+  const sw = expand(heightsIn.length, dirs)
   const maxIn = model.rig.maxTrimFt * 12
-  return readouts(model, heightsIn, dir).map((r, i) =>
-    active && !active[i] ? heightsIn[i] : Math.min(maxIn, Math.max(0, heightsIn[i] + dir * ((r.roofFpm * 12) / 60) * dtSec)),
-  )
+  const up = sw.includes(1) ? readouts(model, heightsIn, 1) : null
+  const down = sw.includes(-1) ? readouts(model, heightsIn, -1) : null
+  return heightsIn.map((h, i) => {
+    const d = sw[i]
+    if (!d) return h
+    const r = (d === 1 ? up : down)![i]
+    return Math.min(maxIn, Math.max(0, h + d * ((r.roofFpm * 12) / 60) * dtSec))
+  })
 }
 
 const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length
 const DT = 0.5
+/** Average distance the running winches have moved. */
+const travelled = (from: number[], to: number[], sw: Switch[]) => {
+  const moving = to.map((v, i) => (sw[i] ? Math.abs(v - from[i]) : null)).filter((v): v is number => v !== null)
+  return moving.length ? mean(moving) : 0
+}
 
 /** Run until the running winches have averaged travelIn of movement (or everything hits a limit). */
-export function runTravel(model: SimModel, heightsIn: number[], dir: Direction, travelIn: number, active?: boolean[]): { heightsIn: number[]; seconds: number } {
-  const moving = (v: number[]) => mean(v.filter((_, i) => !active || active[i]))
-  if (active && !active.some(Boolean)) return { heightsIn, seconds: 0 }
-  const start = moving(heightsIn)
+export function runTravel(model: SimModel, heightsIn: number[], dirs: Direction | Switch[], travelIn: number): { heightsIn: number[]; seconds: number } {
+  const sw = expand(heightsIn.length, dirs)
+  if (!sw.some(Boolean)) return { heightsIn, seconds: 0 }
+  // Fine steps for a 1" bump, coarse ones for a 10 ft run.
+  const dt = Math.min(DT, Math.max(0.05, travelIn / 40))
   let h = heightsIn
   let seconds = 0
-  while (Math.abs(moving(h) - start) < travelIn && seconds < 3600) {
-    const next = step(model, h, dir, DT, active)
+  while (travelled(heightsIn, h, sw) < travelIn && seconds < 3600) {
+    const next = step(model, h, sw, dt)
     if (next.every((v, i) => v === h[i])) break
     h = next
-    seconds += DT
+    seconds += dt
   }
   return { heightsIn: h, seconds }
 }
@@ -61,18 +79,17 @@ export interface Forecast {
   stopAfterIn: number | null
 }
 
-export function forecast(model: SimModel, heightsIn: number[], dir: Direction, tol = model.rig.tolerance, active?: boolean[]): Forecast {
-  const moving = (v: number[]) => mean(v.filter((_, i) => !active || active[i]))
+export function forecast(model: SimModel, heightsIn: number[], dirs: Direction | Switch[], tol = model.rig.tolerance): Forecast {
+  const sw = expand(heightsIn.length, dirs)
   const out: Forecast = { warnAfterIn: null, stopAfterIn: null }
-  if (active && !active.some(Boolean)) return out
-  const start = moving(heightsIn)
+  if (!sw.some(Boolean)) return out
   let h = heightsIn
   for (let seconds = 0; seconds < 3600; seconds += DT) {
     const worst = Math.abs(analyzeLevel(model.rig, h, tol).worstPair?.diffIn ?? 0)
-    const travelled = Math.abs(moving(h) - start)
-    if (out.warnAfterIn === null && worst >= tol.warnIn) out.warnAfterIn = travelled
-    if (worst >= tol.stopIn) { out.stopAfterIn = travelled; break }
-    const next = step(model, h, dir, DT, active)
+    const gone = travelled(heightsIn, h, sw)
+    if (out.warnAfterIn === null && worst >= tol.warnIn) out.warnAfterIn = gone
+    if (worst >= tol.stopIn) { out.stopAfterIn = gone; break }
+    const next = step(model, h, sw, DT)
     if (next.every((v, i) => v === h[i])) break
     h = next
   }
