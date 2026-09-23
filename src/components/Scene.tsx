@@ -45,9 +45,11 @@ function buildLayout(rig: Rig) {
     }
 
   const towerIndex = new Map(rig.towers.map((t, i) => [t.id, i]))
+  // Marker sizes are in feet, drawn for full-size roofs; a tabletop model shrinks them to fit.
+  const u = Math.min(1, Math.max(x1 - x0, y1 - y0, rig.towerHeightFt) / 50)
   const yRanks = [...new Set(rig.towers.map((t) => Math.round(t.y)))].sort((a, b) => a - b)
   return {
-    x0, x1, y0, y1, cx, cy, surface, index,
+    x0, x1, y0, y1, cx, cy, u, surface, index,
     members: rig.members.map((m) => nodesAlong(rig, m.a, m.b)),
     pairs: rig.adjacency.map(([a, b]) => {
       const ta = rig.towers[towerIndex.get(a)!], tb = rig.towers[towerIndex.get(b)!]
@@ -81,10 +83,10 @@ function ViewController({ view, nonce, layout, heightFt }: { view: ViewName; non
     camera.updateMatrixWorld()
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
     const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
-    const hw = (layout.x1 - layout.x0) / 2 + 6, hd = (layout.y1 - layout.y0) / 2 + 6
+    const hw = (layout.x1 - layout.x0) / 2 + 6 * layout.u, hd = (layout.y1 - layout.y0) / 2 + 6 * layout.u
     let r = 1, u = 1
     for (const sx of [-1, 1]) for (const sy of [0, 1]) for (const sz of [-1, 1]) {
-      const v = new THREE.Vector3(sx * hw, sy * (heightFt + 8), sz * hd).sub(target)
+      const v = new THREE.Vector3(sx * hw, sy * (heightFt + 8 * layout.u), sz * hd).sub(target)
       r = Math.max(r, Math.abs(v.dot(right)))
       u = Math.max(u, Math.abs(v.dot(up)))
     }
@@ -164,7 +166,7 @@ function ContourSurface({ layout, shownFt, devIn, stopIn }: { layout: Layout; sh
     const col = geometry.getAttribute('color') as THREE.BufferAttribute
     const c = new THREE.Color()
     layout.surface.forEach((n, k) => {
-      pos.setXYZ(k, n.x - layout.cx, interpolate(n.phi, shownFt) - 0.4, n.y - layout.cy)
+      pos.setXYZ(k, n.x - layout.cx, interpolate(n.phi, shownFt) - 0.4 * layout.u, n.y - layout.cy)
       c.set(deviationColor(interpolate(n.phi, devIn), stopIn))
       col.setXYZ(k, c.r, c.g, c.b)
     })
@@ -203,12 +205,13 @@ function TowerMarker({ rig, layout, i, shownFt, meanFt, report, ghostFt, selecte
   const x = t.x - layout.cx, z = t.y - layout.cy
   const arrow = shownFt - meanFt
   const devColor = deviationColor(dev, rig.tolerance.stopIn)
-  const block = <boxGeometry args={[5, 3.2, 5]} />
+  const u = layout.u
+  const block = <boxGeometry args={[5 * u, 3.2 * u, 5 * u]} />
 
   return (
     <group position={[x, 0, z]}>
       <mesh position={[0, rig.towerHeightFt / 2, 0]}>
-        <boxGeometry args={[2.5, rig.towerHeightFt, 2.5]} />
+        <boxGeometry args={[2.5 * u, rig.towerHeightFt, 2.5 * u]} />
         {/* Tower color = load picked up (red) or shed (blue) versus its level share. */}
         <meshBasicMaterial color={loadColor(overPct)} toneMapped={false} />
       </mesh>
@@ -219,25 +222,25 @@ function TowerMarker({ rig, layout, i, shownFt, meanFt, report, ghostFt, selecte
       </mesh>
       {selected && (
         <mesh position={[0, shownFt, 0]}>
-          <boxGeometry args={[7, 5, 7]} />
+          <boxGeometry args={[7 * u, 5 * u, 7 * u]} />
           <meshBasicMaterial color="#ffffff" wireframe />
         </mesh>
       )}
       {status !== 'ok' && (
         <Pulse min={status === 'stop' ? 0.15 : 0.12} max={status === 'stop' ? 0.6 : 0.12}>
           <mesh position={[0, shownFt, 0]} renderOrder={3}>
-            <sphereGeometry args={[status === 'stop' ? 10 : 7, 20, 14]} />
+            <sphereGeometry args={[(status === 'stop' ? 10 : 7) * u, 20, 14]} />
             <meshBasicMaterial color={STATUS_COLOR[status]} transparent opacity={0.3} depthWrite={false} toneMapped={false} />
           </mesh>
         </Pulse>
       )}
 
       {/* How far off average, drawn from the average plane to the sleeve block. */}
-      {Math.abs(arrow) > 0.6 && (
-        <group position={[3.6, 0, 3.6]}>
+      {Math.abs(arrow) > 0.6 * u && (
+        <group position={[3.6 * u, 0, 3.6 * u]}>
           <Line points={[[0, meanFt, 0], [0, shownFt, 0]]} color={devColor} lineWidth={4} toneMapped={false} />
           <mesh position={[0, shownFt, 0]} rotation={[arrow > 0 ? 0 : Math.PI, 0, 0]}>
-            <coneGeometry args={[1.8, 3.6, 10]} />
+            <coneGeometry args={[1.8 * u, 3.6 * u, 10]} />
             <meshBasicMaterial color={devColor} toneMapped={false} />
           </mesh>
         </group>
@@ -250,7 +253,7 @@ function TowerMarker({ rig, layout, i, shownFt, meanFt, report, ghostFt, selecte
         </mesh>
       )}
 
-      <Html position={[0, shownFt + (layout.labelBelow[i] ? -7 : 7), 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+      <Html position={[0, shownFt + (layout.labelBelow[i] ? -7 : 7) * u, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
         <div className={`tower-tag ${status} ${on ? '' : 'off'}`}>
           <b>{t.label}</b>
           <span style={{ color: devColor }}>{formatDeltaCompact(dev)}</span>
@@ -287,15 +290,15 @@ function Rig3D() {
       <ViewController view={view} nonce={nonce} layout={layout} heightFt={rig.towerHeightFt} />
       <FlyControls />
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1, 0]}>
-        <planeGeometry args={[2 * hw + 24, 2 * hd + 24]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -layout.u, 0]}>
+        <planeGeometry args={[2 * hw + 24 * layout.u, 2 * hd + 24 * layout.u]} />
         <meshBasicMaterial color="#1b222c" />
       </mesh>
 
       {/* Where the roof would be if it were dead level at the current average. */}
       <Line
         points={[[-hw, meanFt, -hd], [hw, meanFt, -hd], [hw, meanFt, hd], [-hw, meanFt, hd], [-hw, meanFt, -hd]]}
-        color="#e5e7eb" lineWidth={1} dashed dashSize={3} gapSize={3} transparent opacity={0.55}
+        color="#e5e7eb" lineWidth={1} dashed dashSize={3 * layout.u} gapSize={3 * layout.u} transparent opacity={0.55}
       />
 
       <ContourSurface layout={layout} shownFt={shownFt} devIn={report.devIn} stopIn={rig.tolerance.stopIn} />

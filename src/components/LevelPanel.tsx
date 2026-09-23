@@ -1,6 +1,8 @@
 import { corrections, type LevelTarget } from '../lib/level'
 import { readouts } from '../lib/sim'
 import { formatDeltaCompact } from '../lib/units'
+import { hwLive, useHw } from '../hw/link'
+import { sendGoto } from '../hold'
 import { useStore } from '../store'
 import { STATUS_COLOR } from './colors'
 import { useLive } from './useLive'
@@ -11,7 +13,8 @@ const TARGETS: [LevelTarget, string][] = [['median', 'FEWEST MOVES'], ['high', '
 export function LevelPanel() {
   const { rig, model, heightsIn, report } = useLive()
   const target = useStore((s) => s.ui.levelTarget)
-  const { setUi, applyCorrection, openSheet } = useStore.getState()
+  const { setUi, applyCorrection, openSheet, liveRunStart } = useStore.getState()
+  const linked = useHw((s) => s.status === 'live')
   const fix = corrections(heightsIn, target)
   const up = readouts(model, heightsIn, 1), down = readouts(model, heightsIn, -1)
   const label = (id: string) => rig.towers.find((t) => t.id === id)?.label ?? id
@@ -40,7 +43,20 @@ export function LevelPanel() {
           ))}
         </tbody>
       </table>
-      {bumps.length > 0 && <button onClick={() => { applyCorrection(target); openSheet(null) }}>APPLY IN SIM (pretend I bumped these)</button>}
+      {bumps.length > 0 && (
+        <div className="row">
+          {linked && (
+            <button className="primary" onClick={() => {
+              if (!hwLive()) return
+              // Every tower runs to its level height at once, each closing the loop on its own laser.
+              liveRunStart()
+              rig.towers.forEach((_, i) => { if (Math.abs(fix[i]) >= 0.125) sendGoto(i, heightsIn[i] + fix[i]) })
+              openSheet(null)
+            }}>RUN THESE ON THE MODEL</button>
+          )}
+          <button onClick={() => { applyCorrection(target); openSheet(null) }}>APPLY IN SIM (pretend I bumped these)</button>
+        </div>
+      )}
 
       <h3>Adjacent towers</h3>
       <p className="hint">Differential between neighbors is what racks a sleeve block. Watch at {rig.tolerance.warnIn}", stop at {rig.tolerance.stopIn}".</p>

@@ -97,4 +97,6 @@ export interface Rig {
   /** Travel of one tap on a winch's local UP / DOWN switch, inches. */
   bumpIn: number
   tolerance: { warnIn: number; stopIn: number }
+  /** Default display precision, 1/denom inch (the scale model wants eighths). */
+  displayDenom?: number
 }

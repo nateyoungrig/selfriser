@@ -41,7 +41,7 @@ export function Paddle() {
     <div className="paddle-readout">
       <em>{label}</em>
       <b>{mm}:{String(ss).padStart(2, '0')}</b>
-      <span>{travel >= 0 ? '+' : '-'}{formatCompact(Math.abs(travel), 1)}</span>
+      <span>{travel >= 0 ? '+' : '-'}{formatCompact(Math.abs(travel), rig.displayDenom ?? 1)}</span>
     </div>
   )
 

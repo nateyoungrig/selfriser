@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
-import { formatCompact, formatDeltaCompact } from '../lib/units'
+import { formatCompact, formatDeltaCompact, formatLoad, formatTotalLoad } from '../lib/units'
+import { STALE_MS, towerNumber, useHw } from '../hw/link'
 import { useStore } from '../store'
 import { deviationColor, loadColor, signedPct } from './colors'
 import { SwitchControl } from './SwitchControl'
@@ -22,6 +23,8 @@ export function TowerGrid() {
   const selected = useStore((s) => s.selected)
   const entryText = useStore((s) => s.entryText)
   const select = useStore((s) => s.select)
+  const linked = useHw((s) => s.status === 'live')
+  const reports = useHw((s) => s.towers)
   // The picked card scrolls into view above the pad.
   useEffect(() => {
     if (selected !== null) document.querySelector('.cell.selected')?.scrollIntoView({ block: 'nearest' })
@@ -31,7 +34,7 @@ export function TowerGrid() {
   const nCols = Math.max(...cols) + 1
   const ran = session.runSeconds > 0
 
-  const totalKips = loadsLb.reduce((s, v) => s + v, 0) / 1000
+  const totalLb = loadsLb.reduce((s, v) => s + v, 0)
 
   // Row names for the narrow (rotated) layout: upstage on the left, downstage on the right.
   const nRows = Math.max(...rows) + 1
@@ -51,6 +54,9 @@ export function TowerGrid() {
           const estimated = ran && session.enteredIn[i] === null
           // Bar grows up from center when high, down when low; full height = stop tolerance.
           const fill = Math.min(1, Math.abs(dev) / rig.tolerance.stopIn) * 50
+          // Linked to the model: what this tower's controller says, as a badge after the height.
+          const r = reports[towerNumber(i)]
+          const hw = !linked ? undefined : !r || Date.now() - r.at > STALE_MS ? 'NO LINK' : ({ limit: 'LIMIT', stall: 'STALL', nosensor: 'NO LASER' } as Record<string, string>)[r.s] ?? 'LASER'
           return (
             <div
               key={t.id} role="button" tabIndex={0}
@@ -68,16 +74,17 @@ export function TowerGrid() {
               </div>
               {/* The height is the field: picked, it shows what is being typed with a caret. */}
               <span
-                className={`cell-height ${selected === i ? 'editing' : ''} ${estimated && !(selected === i && entryText) ? 'est' : ''}`}
+                className={`cell-height ${selected === i ? 'editing' : ''} ${estimated && !(selected === i && entryText) ? 'est' : ''} ${hw ? (hw === 'LASER' ? 'hw' : 'hw bad') : ''}`}
+                data-hw={hw}
                 title={selected === i ? 'Type on the pad below' : estimated ? 'Sim estimate (not measured since the last stop). Tap to enter a measurement.' : 'Measured. Tap to change.'}
               >
                 {selected === i && entryText ? entryText : formatCompact(heightsIn[i])}
               </span>
               <span
                 className={`cell-load ${ratedPct[i] > 100 ? 'over' : ratedPct[i] > 85 ? 'warm' : ''}`}
-                title={`${(loadsLb[i] / 1000).toFixed(1)} kips on this tower, ${Math.round(ratedPct[i])}% of the tower's ${rig.lift} rating${(t.motors ?? 1) > 1 ? ` (${t.motors} ${rig.lift}s)` : ''}${(t.partsOfLine ?? rig.winch.partsOfLine) > 1 ? ` (${t.partsOfLine ?? rig.winch.partsOfLine} parts)` : ''}, ${signedPct(overPct[i])} vs its share with the roof level`}
+                title={`${formatLoad(loadsLb[i])} on this tower, ${Math.round(ratedPct[i])}% of the tower's ${rig.lift} rating${(t.motors ?? 1) > 1 ? ` (${t.motors} ${rig.lift}s)` : ''}${(t.partsOfLine ?? rig.winch.partsOfLine) > 1 ? ` (${t.partsOfLine ?? rig.winch.partsOfLine} parts)` : ''}, ${signedPct(overPct[i])} vs its share with the roof level`}
               >
-                <b style={{ color: ratedPct[i] > 100 ? 'var(--stop)' : loadColor(overPct[i]) }}>{(loadsLb[i] / 1000).toFixed(1)}k</b>
+                <b style={{ color: ratedPct[i] > 100 ? 'var(--stop)' : loadColor(overPct[i]) }}>{formatLoad(loadsLb[i])}</b>
                 <i>{Math.round(ratedPct[i])}%</i>
               </span>
               <SwitchControl i={i} value={switches[i]} size="large" />
@@ -85,7 +92,7 @@ export function TowerGrid() {
           )
         })}
       </div>
-      <div className="grid-edge"><span className="edge-wide">DOWNSTAGE &middot; AUDIENCE</span><span className="edge-narrow">STAGE RIGHT at top &middot; STAGE LEFT at bottom</span> <span className="grid-total" title={`Total load on all the ${rig.lift} lines`}>{totalKips.toFixed(0)} kips</span></div>
+      <div className="grid-edge"><span className="edge-wide">DOWNSTAGE &middot; AUDIENCE</span><span className="edge-narrow">STAGE RIGHT at top &middot; STAGE LEFT at bottom</span> <span className="grid-total" title={`Total load on all the ${rig.lift} lines`}>{formatTotalLoad(totalLb)}</span></div>
     </div>
   )
 }

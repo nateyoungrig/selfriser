@@ -8,6 +8,12 @@ at 200 N Grand (4 towers on 2-ton chain motors through double-reeve blocks) and 
 (14 towers on 2-ton chain motors, single-reeve on the wings and double-reeve on the heavy center towers, so
 those move at half speed). Vendor drawings stay out of the repo; dimensions are in each `src/rigs/*.ts`.
 
+A fourth tab, **MODEL**, is a tabletop scale model with real motors: a wooden frame on four legs, a
+worm-gear motor and a laser on every tower, and a controller per tower. **LINK** connects the app to it
+over USB or Wi-Fi, and then GO, bumps and the bump list drive the model while its lasers fill in the
+heights. Parts, wiring, firmware and a pretend hub for trying it without hardware:
+[`hardware/README.md`](hardware/README.md).
+
 ## Using it on a lift
 
 1. **Float and level.** Tap any tower, type `5'`, hit **SET ALL TO THIS**.
@@ -90,7 +96,8 @@ or a 6×2 grid.
 ```
 npm install
 npm run dev        # http://localhost:5173, also on your LAN
-npm test           # math: units, level, loads, winch, sim, calibration
+npm test           # math: units, level, loads, winch, sim, calibration; hub protocol, interlock
+npm run fake-hub   # pretend scale-model hub on ws://localhost:8181 (see hardware/README.md)
 npm run build      # static site in dist/selfriser/
 ```
 

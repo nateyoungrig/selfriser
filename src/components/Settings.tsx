@@ -1,7 +1,7 @@
 import { getRig, rigs } from '../rigs'
 import type { PowerSpec, WinchSpec } from '../rigs/types'
 import { towerLoads } from '../lib/loads'
-import { useActive, useStore } from '../store'
+import { activeDenom, useActive, useStore } from '../store'
 import { NumberField } from './NumberField'
 
 type NumericWinchKey = Exclude<keyof WinchSpec, 'kind'>
@@ -27,8 +27,8 @@ const POWER_FIELDS: [keyof PowerSpec, string, string][] = [
 export function Settings() {
   const { rig, settings } = useActive()
   const rigId = useStore((s) => s.rigId)
-  const ui = useStore((s) => s.ui)
-  const { patchSettings: patch, resetSettings, setRig, setUi } = useStore.getState()
+  const denom = useStore(activeDenom)
+  const { patchSettings: patch, resetSettings, setRig } = useStore.getState()
   const base = getRig(rigId)
   const loads = settings.loads ?? {}
   const band = loads.loadBandKips === undefined ? base.loadBandKips : loads.loadBandKips
@@ -45,9 +45,9 @@ export function Settings() {
       <p className="hint">{base.name} - from {base.source}. Highlighted fields differ from the rig file.</p>
 
       <h3>Display precision</h3>
-      <p className="hint">Heights and deviations on screen round to this. Entry always keeps what you typed.</p>
+      <p className="hint">Heights and deviations on screen round to this, for this system. Entry always keeps what you typed.</p>
       <div className="seg">
-        {PRECISION.map(([d, label]) => <button key={d} className={ui.denom === d ? 'on' : ''} onClick={() => setUi({ denom: d })}>{label}</button>)}
+        {PRECISION.map(([d, label]) => <button key={d} className={denom === d ? 'on' : ''} onClick={() => patch({ denom: d })}>{label}</button>)}
       </div>
 
       <h3>Out-of-level tolerance (adjacent towers)</h3>

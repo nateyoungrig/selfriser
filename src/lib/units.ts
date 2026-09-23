@@ -114,3 +114,14 @@ export function formatCompact(inches: number, denom = displayDenom): string {
 export function formatDeltaCompact(inches: number, denom = displayDenom): string {
   return formatDelta(inches, denom).replace(/ ?(\d\/\d)"/, (_, f: string) => `${GLYPHS[f] ?? f}"`)
 }
+
+/** Tower load for a card: kips on a real roof (12.4k), pounds on the tabletop model (0.62 lb). */
+export function formatLoad(lb: number): string {
+  if (lb >= 1000) return `${(lb / 1000).toFixed(1)}k`
+  return lb >= 10 ? `${Math.round(lb)} lb` : `${lb.toFixed(2)} lb`
+}
+
+/** Whole-roof total: 130 kips, or 1.9 lb for the model. */
+export function formatTotalLoad(lb: number): string {
+  return lb >= 1000 ? `${(lb / 1000).toFixed(0)} kips` : `${lb.toFixed(1)} lb`
+}

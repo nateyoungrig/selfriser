@@ -1,5 +1,5 @@
 import { rigs } from './rigs'
-import { useActive, useStore } from './store'
+import { activeDenom, useActive, useStore } from './store'
 import { Scene } from './components/Scene'
 import { Legend, ViewBar } from './components/ViewBar'
 import { Summary } from './components/Summary'
@@ -9,6 +9,8 @@ import { Paddle } from './components/Paddle'
 import { Settings } from './components/Settings'
 import { LevelPanel } from './components/LevelPanel'
 import { Hotkeys } from './components/Hotkeys'
+import { LinkPanel } from './components/LinkPanel'
+import { sendStop, useHw } from './hw/link'
 
 const Gear = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -23,8 +25,10 @@ export default function App() {
   const selected = useStore((s) => s.selected)
   const { openSheet, masterReset, setRig } = useStore.getState()
   const lift = rig.lift
+  const link = useHw((s) => s.status)
+  const notice = useHw((s) => s.notice)
   // Re-render everything when the display precision changes; the formatters read it from the store.
-  useStore((s) => s.ui.denom)
+  useStore(activeDenom)
 
   return (
     <div className="app">
@@ -42,6 +46,9 @@ export default function App() {
             onClick={() => confirm(`Master reset: roof back on the deck, learned ${lift} speeds forgotten, all switches up, camera reset. Settings are kept. (Ctrl+Z brings the lift back.)`) && masterReset()}
           >RESET</button>
           <button onClick={() => openSheet('level')}>BUMPS</button>
+          {/* The model's link: a dot that goes green when a hub is connected, and a hard stop beside it. */}
+          <button className={`link-btn ${link}`} title="Scale model link" onClick={() => openSheet('link')}><i />LINK</button>
+          {link === 'live' && <button className="danger stop-all" title="Stop every tower now" onClick={sendStop}>■ STOP</button>}
           <button className="icon" title="Settings" aria-label="Settings" onClick={() => openSheet('settings')}><Gear /></button>
         </nav>
       </header>
@@ -49,6 +56,7 @@ export default function App() {
       <section className="stage">
         <Scene />
         <ViewBar />
+        {notice && <button className="hw-notice" onClick={() => useHw.setState({ notice: null })}>{notice} ✕</button>}
         <Legend />
         <div className="keys-hint">Space GO &middot; ↑↓ master run, or bump/run the picked {lift} &middot; ←→ pick {lift} (Esc = master) &middot; T switch ▲/○/▼ &middot; Ctrl+Z / Y undo redo &middot; WASD fly, Q/E height &middot; drag pan, right-drag orbit</div>
       </section>
@@ -66,10 +74,10 @@ export default function App() {
       {sheet && (
         <div className="sheet">
           <div className="sheet-head">
-            <h2>{sheet === 'level' ? 'Bump list' : 'Settings'}</h2>
+            <h2>{sheet === 'level' ? 'Bump list' : sheet === 'link' ? 'Scale model link' : 'Settings'}</h2>
             <button onClick={() => openSheet(null)}>CLOSE ✕</button>
           </div>
-          {sheet === 'level' ? <LevelPanel /> : <Settings />}
+          {sheet === 'level' ? <LevelPanel /> : sheet === 'link' ? <LinkPanel /> : <Settings />}
         </div>
       )}
     </div>

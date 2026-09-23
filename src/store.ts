@@ -45,10 +45,12 @@ export interface RigSettings {
   bumpIn?: number
   towers?: Record<string, { label?: string; feederFt?: number; ropeOnDrumAtZeroFt?: number; partsOfLine?: number; motors?: number }>
   loads?: LoadOverrides
+  /** Lengths on screen round to 1/denom inch for this rig. */
+  denom?: number
 }
 
 export type ViewName = 'iso' | 'front' | 'side' | 'plan'
-export type SheetName = 'level' | 'settings' | null
+export type SheetName = 'level' | 'settings' | 'link' | null
 
 interface Ui {
   view: ViewName
@@ -60,7 +62,7 @@ interface Ui {
   timeScale: number
   /** Which height the bump list levels to. */
   levelTarget: LevelTarget
-  /** Lengths on screen round to 1/denom inch: 1 = nearest inch, 8 = eighths. */
+  /** Fallback display precision for a rig with none of its own (1 = nearest inch, 8 = eighths). */
   denom: number
 }
 
@@ -94,6 +96,12 @@ interface State {
   setAllSwitches(sw: Switch): void
   /** One tap on a winch's local switch: run that winch alone by the rig's bump distance. */
   bump(i: number, dir: Direction): void
+  /** Scale model: laser heights for each tower (null = no reading), folded in as measurements. */
+  setLive(heightsIn: (number | null)[]): void
+  /** Scale model: close out the stop before real motors move. Everything until the next one undoes as a step. */
+  liveRunStart(): void
+  /** Scale model: the paddle clock while real motors run. */
+  liveRun(dirs: Switch[], dtSec: number): void
   undo(): void
   redo(): void
   masterReset(): void
@@ -296,6 +304,28 @@ export const useStore = create<State>()(
 
         setEntry: (i, inches) => edit(`entry:${i}`, (s) => ({ ...s, enteredIn: s.enteredIn.map((e, k) => (k === i ? inches : e)) })),
         setAll: (inches) => edit(null, (s) => ({ ...s, enteredIn: s.enteredIn.map(() => inches) })),
+        setLive: (live) => edit(`live:${runCounter}`, (s) => {
+          let changed = false
+          const predictedIn = [...s.predictedIn]
+          const enteredIn = s.enteredIn.map((e, i) => {
+            const v = live[i]
+            if (v === null || v === undefined) return e
+            // The deck is the floor; a hair of laser noise below it reads as on the deck.
+            const h = Math.round(Math.max(0, v) * 64) / 64
+            // Ignore laser jitter under 1/32" so an idle model isn't a stream of new sessions.
+            if (e !== null && Math.abs(e - h) < 1 / 32) return e
+            changed = true
+            // The laser is where the tower is: the run's travel readout follows it too.
+            predictedIn[i] = h
+            return h
+          })
+          return changed ? { ...s, predictedIn, enteredIn } : null
+        }),
+        liveRunStart: () => {
+          runCounter++
+          edit(`live:${runCounter}`, (s) => (s.enteredIn.some((e) => e !== null) ? committed(s, 'Live', false) : s))
+        },
+        liveRun: (dirs, dtSec) => edit(`live:${runCounter}`, (s) => (dirs.some(Boolean) ? afterRun(s, s.predictedIn, dtSec, dirs) : null)),
         simStep: (dirs, dtSec) => edit(`run:${runCounter}`, (session, c) => {
           if (!dirs.some(Boolean)) return null
           const s = readyToRun(session)
@@ -369,9 +399,12 @@ function migratePersisted(saved: unknown, from: number): Partial<State> {
   return st
 }
 
+/** Display precision for the active rig: its own setting, the rig file's default, then the old global one. */
+export const activeDenom = (s: Pick<State, 'rigId' | 'settings' | 'ui'>) => s.settings[s.rigId]?.denom ?? getRig(s.rigId).displayDenom ?? s.ui.denom
+
 // The formatters read the precision straight from the store so every length on screen agrees.
-setDisplayDenom(useStore.getState().ui.denom)
-useStore.subscribe((s) => setDisplayDenom(s.ui.denom))
+setDisplayDenom(activeDenom(useStore.getState()))
+useStore.subscribe((s) => setDisplayDenom(activeDenom(s)))
 
 /** One-letter prefix for a lifter's name on the paddle and pad: W9 on a winch roof, M9 on a motor roof. */
 export const liftTag = (rig: Rig) => (rig.lift === 'motor' ? 'M' : 'W')

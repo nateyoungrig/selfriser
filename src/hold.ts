@@ -1,33 +1,91 @@
 import type { Switch } from './lib/sim'
 import type { Direction } from './lib/winch'
-import { useStore } from './store'
+import { freshReport, hwLive, liveMask, sendRun, sendStop, send, towerNumber, useHw } from './hw/link'
+import { interlockTrip } from './hw/interlock'
+import { displayHeights, effectiveRig, useStore } from './store'
 
 // One run loop shared by the on-screen paddle, the local switches and the arrow keys, so they
-// can't fight each other.
-let held: { raf: number; last: number } | null = null
+// can't fight each other. With the scale model linked, the same loop drives the real motors
+// instead of the sim.
+let held: { raf: number; last: number; live: boolean } | null = null
+
+const activeRig = () => {
+  const st = useStore.getState()
+  return effectiveRig(st.rigId, st.settings[st.rigId])
+}
 
 /** Hold GO: every winch runs in the direction given for it (0 = brake). */
 export function startRun(dirs: Switch[]) {
   stopRun()
   if (!dirs.some(Boolean)) return
+  const live = hwLive()
+  const st = useStore.getState()
+  st.setRunning(true)
+  /** Heights when the run began, for the interlock's "getting worse" test. */
+  let startIn: number[] | null = null
+  if (live) {
+    useHw.setState({ notice: null })
+    st.liveRunStart()
+  }
+  const master = dirs.filter(Boolean).length > 1
   const tick = (now: number) => {
     if (!held) return
     // Cap the step so a stalled tab doesn't teleport the roof.
     const dt = Math.min(0.25, (now - held.last) / 1000)
     held.last = now
     const st = useStore.getState()
-    st.simStep(dirs, dt * st.ui.timeScale)
+    if (!held.live) {
+      st.simStep(dirs, dt * st.ui.timeScale)
+    } else {
+      if (!hwLive()) { stopRun(); return }
+      const rig = activeRig()
+      const session = st.sessions[st.rigId]
+      const heightsIn = session ? displayHeights(session) : null
+      if (heightsIn && !startIn) startIn = heightsIn
+      if (master && heightsIn && startIn && useHw.getState().interlock) {
+        const trip = interlockTrip(rig, heightsIn, startIn, liveMask(rig.towers.length), dirs.map(Boolean))
+        if (trip) {
+          const label = (id: string) => rig.towers.find((t) => t.id === id)?.label ?? id
+          useHw.setState({ notice: `Interlock: ${label(trip.a)}-${label(trip.b)} reached the stop tolerance. Bump them back or turn the interlock off in LINK.` })
+          stopRun()
+          return
+        }
+      }
+      sendRun(dirs)
+      st.liveRun(dirs, dt)
+    }
     held.raf = requestAnimationFrame(tick)
   }
-  useStore.getState().setRunning(true)
-  held = { raf: requestAnimationFrame(tick), last: performance.now() }
+  held = { raf: requestAnimationFrame(tick), last: performance.now(), live }
+  if (live) sendRun(dirs)
 }
 
 export function stopRun() {
   if (!held) return
   cancelAnimationFrame(held.raf)
+  if (held.live) sendStop()
   held = null
   useStore.getState().setRunning(false)
+}
+
+/** Run the linked model's tower i to a height: the tower closes the loop on its own laser. */
+export function sendGoto(i: number, heightIn: number) {
+  const rig = activeRig()
+  send({ t: 'goto', n: towerNumber(i), h: Math.min(rig.maxTrimFt * 12, Math.max(0, heightIn)) })
+}
+
+/** One bump: the sim moves the roof, or the linked tower runs bumpIn from where its laser says it is. */
+function bump(i: number, dir: Direction) {
+  const st = useStore.getState()
+  const report = hwLive() ? freshReport(i) : null
+  if (!report) {
+    if (hwLive()) useHw.setState({ notice: `Tower ${activeRig().towers[i]?.label} isn't reporting, nothing to bump.` })
+    else st.bump(i, dir)
+    return
+  }
+  st.setSwitch(i, dir)
+  st.liveRunStart()
+  sendGoto(i, report.h + dir * activeRig().bumpIn)
 }
 
 const HOLD_MS = 280
@@ -50,7 +108,7 @@ export function pressLocal(i: number, dir: Direction, n: number) {
 export function releaseLocal() {
   if (pending) {
     clearTimeout(pending.timer)
-    useStore.getState().bump(pending.i, pending.dir)
+    bump(pending.i, pending.dir)
     pending = null
   } else stopRun()
 }

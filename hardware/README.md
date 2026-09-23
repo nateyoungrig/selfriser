@@ -1,0 +1,177 @@
+# Scale model
+
+A tabletop self-rising roof: a wooden frame on four legs, each corner lifted by a small worm-gear
+motor spooling line over a pulley at the top of its leg. A laser on every sleeve measures height, and
+each tower has its own controller. One hub on the laptop or phone's USB relays for all of them, so the
+app's **MODEL** tab drives the real thing:
+
+- **GO** and the ▲ / OFF / ▼ switches run the real motors, each at whatever speed it really turns.
+- A tap on a switch **bumps** that tower ⅛" (Settings), closed-loop on its own laser.
+- **BUMPS → RUN THESE ON THE MODEL** sends every tower to its level height at once.
+- The lasers fill in the heights (green `LASER` badge on each card), so the contour plot, the worst pair and
+  the load shift you see are what the model is actually doing.
+
+It is the same app and the same wire format a full-size system would use, with a laser and a controller on
+each real tower.
+
+```
+ phone / laptop ──USB──▶ HUB (ESP32-C3) ··· ESP-NOW radio ···▶ TOWER 1..16 (ESP32-C3 + laser + motor)
+   the app               JSON lines ⇄ radio packets             each one closes its own safety loop
+```
+
+## Parts
+
+Per tower (×4):
+
+| Part | Notes | ~$ |
+|---|---|---|
+| ESP32-C3 SuperMini | The controller. Any ESP32 works if you change the pins at the top of `firmware/src/tower/main.cpp`. | 3 |
+| VL53L1X laser ToF breakout | 4-pin I2C (VIN, GND, SDA, SCL). Pololu #3415 or a generic one. Reads 4 cm to 3 m to within a few mm. | 6-15 |
+| DRV8833 dual motor driver breakout | Channel A runs the motor; channel B a second motor on a two-motor tower. | 2 |
+| N20 worm-gear motor, 6 V, 30-40 rpm | The worm makes it self-locking, like a winch brake: the frame stays up with the power off. | 6 |
+| Spool | ¾" dia, about ½" between the flanges: a slice of dowel with washers glued on, or 3D printed, on the 3 mm D shaft. | - |
+| Head pulley | 3×10×4 mm bearing or a small V-groove pulley on a screw at the top of the leg. | 1 |
+| Line | 20-50 lb braided fishing line (PE braid; it doesn't stretch like mono). | - |
+| Top limit switch (optional) | Small microswitch at the top of the leg, normally open to GND. A backstop for the laser's soft limit. | 1 |
+
+Once for the model:
+
+| Part | Notes |
+|---|---|
+| One more ESP32-C3 SuperMini | The hub. Needs no other parts. |
+| USB-C cable (+ OTG adapter for an Android phone) | Hub to the device running the app. |
+| 5 V 3 A supply | USB-C power bank or wall adapter, to a 5 V / GND bus run past every tower. Motors draw about 0.25 A each. |
+| Frame | 1×2 pine or ¾" square dowel. The rig file assumes leg centers 24" × 18", 36" legs, 30" max trim. |
+
+## Mechanics
+
+Each corner of the frame is fixed to a **sleeve**: a short box (four strips of wood or a printed part) that
+slides on its leg with about 1/32" of clearance. That clearance is what binds when neighbouring corners
+get out of level, just like a sleeve block racking on a real tower.
+
+```
+          ◯  head pulley at the top of the leg
+          │╲
+          │ ╲ line
+          │  │
+   frame ─┼──┤ sleeve (eye for the line on its top)
+          │  └──┐
+          │   laser on a 2" outrigger, looking DOWN at the base plate
+          │  ┆
+          │  ┆   (keep the leg out of the laser's cone: 2" off the leg is plenty with roi 8)
+          │  ┆
+   ═══════╧══▼═══ white base plate  ── motor + spool + controller at the foot of the leg
+```
+
+- **Line:** from the spool, up over the head pulley, down to the eye on the sleeve (one part of line). For
+  two parts like the EDCO pulley winches, dead-end the line at the top, run it down around a pulley on the
+  sleeve and back up; set *Parts of line* to 2 in Settings.
+- **Laser:** looking down at a flat, matte, light-coloured target (paper on the base plate is ideal). It needs
+  at least 4 cm to the target with the frame on the deck. Distance grows as the roof rises, like a laser on
+  a real roof looking at the ground. If you'd rather mount it at the top of the leg looking down at the
+  sleeve, type `reverse` on that tower's console.
+- **Cable:** the laser rides the sleeve, so give it about a metre of four-conductor ribbon or servo wire with a
+  loop to the controller at the base.
+
+## Wiring (ESP32-C3 SuperMini)
+
+| From | To |
+|---|---|
+| 5 V bus | SuperMini **5V**, DRV8833 **VM** (VCC) |
+| GND bus | SuperMini **G**, DRV8833 **GND**, laser **GND**, limit switch |
+| SuperMini **3.3** | laser **VIN**, DRV8833 **SLP / EEP** (if your board doesn't pull it high) |
+| GPIO **6** | laser **SDA** |
+| GPIO **7** | laser **SCL** |
+| GPIO **3** / **4** | DRV8833 **AIN1** / **AIN2** → **AOUT1 / AOUT2** to the motor |
+| GPIO **5** / **10** | DRV8833 **BIN1** / **BIN2** → second motor (only on a two-motor tower) |
+| GPIO **1** | top limit switch, other leg to GND (optional; open = not hit) |
+
+The on-board LED (GPIO 8) is solid while the motor runs, blinks slowly when linked to the hub, and fast while
+it's looking for the hub or hasn't been given a tower number.
+
+## Firmware
+
+[PlatformIO](https://platformio.org/) (VS Code extension or `pip install platformio`), from `hardware/firmware/`:
+
+```
+pio run -e tower -t upload      # each tower controller
+pio run -e hub -t upload        # the hub
+pio device monitor              # 115200 baud console
+```
+
+Then on each tower's console (plug it in on its own, `pio device monitor`):
+
+```
+tower 1        # its number in the app: 1-2 downstage SR→SL, 3-4 upstage
+info           # laser reading, settings
+up / down      # half-second bench jog. If "up" lowers it: invert
+zero           # with the frame on the deck
+```
+
+Everything is stored on the board. Other settings: `motors 2`, `duty 80` (slow the whole tower down),
+`minduty 45` (slowest crawl at the end of a bump; raise it if bumps stall short), `max 30` (top soft limit;
+the app also sends its max trim on connect), `roi 4-16` (laser cone, narrower if it sees the leg),
+`net 2` (a second model in the same room; the hub needs `-DHUB_NET=2`).
+
+## Using it
+
+1. Power the model, plug the hub into the laptop or Android phone.
+2. In Chrome or Edge, open the app, pick the **MODEL** tab, **LINK → CONNECT USB HUB**, choose the hub's port.
+   Each tower row should say *ready* with a laser reading.
+3. Frame sitting on the deck: **ZERO ALL**.
+4. Hold **GO**. Watch the slow corners fall behind; the run stops itself (the *interlock*) if two neighbours
+   reach the stop tolerance and are still getting worse. Bump them back, or run the bump list.
+5. **■ STOP** in the header stops every tower at once. Letting go of GO stops them too, and so does closing
+   the tab, pulling the USB cable or the phone going to sleep: towers stop 0.4 s after the app goes quiet.
+
+### iPhone / Wi-Fi
+
+iOS browsers have no Web Serial. Build the hub with Wi-Fi instead:
+
+```
+SELFRISER_SSID=myWifi SELFRISER_PASS=secret pio run -e hub-wifi -t upload
+```
+
+The hub joins that network and serves the same JSON on `ws://selfriser-hub.local:81` (the towers follow it
+to the router's channel on their own). Browsers only let an **http** page open `ws://`, so run the app from
+a laptop on the same Wi-Fi with `npm run dev` and open `http://<laptop>:5173` on the phone, then
+**LINK → CONNECT WI-FI HUB** (use the hub's IP from the laptop's USB console if `.local` doesn't resolve).
+
+### No hardware yet
+
+```
+npm run fake-hub          # 4 pretend towers on ws://localhost:8181
+npm run dev
+```
+
+Open `http://localhost:5173`, **MODEL → LINK → CONNECT WI-FI HUB** with `ws://localhost:8181`. The pretend
+towers run at slightly different speeds, with laser noise, the deadman, soft limits and GOTO, like the
+firmware.
+
+## Safety rules in the tower firmware
+
+- **Hold to run.** RUN frames must keep arriving (the app sends 10 a second while GO is held); 400 ms without
+  one and the tower stops.
+- **Soft limits** from the laser: never below 0, never above max trim. Plus the optional top switch.
+- **Stall:** driving for 1.5 s without the laser seeing 1 mm of travel (jammed sleeve, slack or snapped line,
+  dead motor) stops and latches until the next STOP. Let go of GO and press again to retry.
+- **No laser, no motion.**
+
+## Protocol
+
+App ⇄ hub is one JSON object per line over USB serial (115200) or the WebSocket; `src/hw/protocol.ts` is the
+reference. Hub ⇄ towers is packed structs over ESP-NOW broadcast, `firmware/include/wire_format.h`.
+
+| app → hub | |
+|---|---|
+| `{"t":"run","d":[1,0,-1,1]}` | direction per tower, index = tower number - 1; resend every 100 ms |
+| `{"t":"stop"}` | all stop, clears stalls |
+| `{"t":"goto","n":2,"h":12.5}` | tower 2 to 12.5" and stop |
+| `{"t":"zero","n":0}` | tower n (0 = all): this reading is 0 |
+| `{"t":"cfg","n":0,"max":30}` | top soft limit, inches |
+
+| hub → app | |
+|---|---|
+| `{"t":"tel","n":1,"h":12.345,"mm":456,"s":"run","d":1,"q":0,"max":30}` | per tower, 20 Hz moving / 5 Hz idle. `s`: idle, run, goto, limit, stall, nosensor |
+| `{"t":"hub","fw":"0.1.0","net":1,"ch":1,"towers":[1,2,3,4]}` | once a second |
+| `{"t":"log","m":"..."}` | hub messages |

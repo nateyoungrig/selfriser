@@ -1,0 +1,222 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { effectiveRig, useStore } from '../store'
+import type { Switch } from '../lib/sim'
+import { decode, encode, lineSplitter, type Command, type HubEvent, type HubStatus, type TowerState } from './protocol'
+
+// The link to the scale model's hub. One connection at a time, over USB (Web Serial) or Wi-Fi
+// (WebSocket). Telemetry lands in a plain map as it arrives and is pushed to the UI and the lift
+// session ten times a second, so a chatty radio can't flood React.
+
+export interface LiveTower {
+  h: number
+  mm: number
+  s: TowerState
+  d: -1 | 0 | 1
+  q: number
+  max: number
+  /** Date.now() of the last report. */
+  at: number
+}
+
+export type LinkStatus = 'off' | 'connecting' | 'live'
+
+interface HwState {
+  status: LinkStatus
+  via: 'usb' | 'wifi' | null
+  error: string | null
+  hub: HubStatus | null
+  /** Snapshot of the latest report per tower number, refreshed at 10 Hz. */
+  towers: Record<number, LiveTower>
+  /** Why the last run was stopped by the app, shown until the next run. */
+  notice: string | null
+  log: string[]
+  /** Stop a master run when neighbours with live lasers reach the stop tolerance and are getting worse. */
+  interlock: boolean
+  wsUrl: string
+}
+
+export const useHw = create<HwState>()(
+  persist(
+    (): HwState => ({ status: 'off', via: null, error: null, hub: null, towers: {}, notice: null, log: [], interlock: true, wsUrl: 'ws://selfriser-hub.local:81' }),
+    { name: 'selfriser-hw', partialize: (s) => ({ interlock: s.interlock, wsUrl: s.wsUrl }) },
+  ),
+)
+
+/** A tower that hasn't reported in this long is treated as unplugged. */
+export const STALE_MS = 1000
+/** RUN frames go out this often while a run is held; the towers' deadman is 400 ms. */
+const RUN_EVERY_MS = 100
+
+interface Transport {
+  write(text: string): void
+  close(): Promise<void>
+}
+let transport: Transport | null = null
+const reports = new Map<number, LiveTower>()
+let lastRunSent = 0
+
+export const hwLive = () => useHw.getState().status === 'live' && transport !== null
+
+export function send(cmd: Command) {
+  transport?.write(encode(cmd))
+}
+
+/** One frame of a held run. Call every animation frame; it throttles itself. */
+export function sendRun(dirs: Switch[]) {
+  const now = performance.now()
+  if (now - lastRunSent < RUN_EVERY_MS) return
+  lastRunSent = now
+  send({ t: 'run', d: dirs })
+}
+
+export function sendStop() {
+  lastRunSent = 0
+  send({ t: 'stop' })
+}
+
+/** Tower number for rig tower index i. */
+export const towerNumber = (i: number) => i + 1
+
+/** Report for rig tower index i, if it is recent and the laser is reading. */
+export function freshReport(i: number, now = Date.now()): LiveTower | null {
+  const r = reports.get(towerNumber(i))
+  return r && now - r.at < STALE_MS && r.s !== 'nosensor' ? r : null
+}
+
+export const liveMask = (n: number, now = Date.now()) => Array.from({ length: n }, (_, i) => freshReport(i, now) !== null)
+
+function onEvent(e: HubEvent) {
+  if (e.t === 'tel') {
+    reports.set(e.n, { h: e.h, mm: e.mm, s: e.s, d: e.d, q: e.q, max: e.max, at: Date.now() })
+  } else if (e.t === 'hub') {
+    useHw.setState({ hub: e })
+  } else {
+    useHw.setState((s) => ({ log: [...s.log, e.m].slice(-30) }))
+  }
+}
+
+const activeRig = () => {
+  const st = useStore.getState()
+  return effectiveRig(st.rigId, st.settings[st.rigId])
+}
+
+/** Keep the towers' top soft limit on the rig's max trim. */
+function pushLimits() {
+  send({ t: 'cfg', n: 0, max: activeRig().maxTrimFt * 12 })
+}
+
+let pump: number | null = null
+let unsubscribe: (() => void) | null = null
+
+function attached(t: Transport, via: 'usb' | 'wifi') {
+  transport = t
+  reports.clear()
+  useHw.setState({ status: 'live', via, error: null, hub: null, towers: {}, notice: null })
+  send({ t: 'stop' })
+  pushLimits()
+  let lastMax = activeRig().maxTrimFt
+  unsubscribe = useStore.subscribe(() => {
+    const max = activeRig().maxTrimFt
+    if (max !== lastMax) { lastMax = max; pushLimits() }
+  })
+  pump = window.setInterval(() => {
+    const now = Date.now()
+    useHw.setState({ towers: Object.fromEntries(reports) })
+    const rig = activeRig()
+    useStore.getState().setLive(rig.towers.map((_, i) => freshReport(i, now)?.h ?? null))
+  }, 100)
+}
+
+function detached(error: string | null) {
+  if (pump !== null) clearInterval(pump)
+  pump = null
+  unsubscribe?.()
+  unsubscribe = null
+  transport = null
+  reports.clear()
+  useHw.setState({ status: 'off', via: null, error, hub: null, towers: {} })
+}
+
+export async function disconnect() {
+  const t = transport
+  if (!t) return
+  send({ t: 'stop' })
+  detached(null)
+  await t.close().catch(() => {})
+}
+
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+export const hasWebSerial = () => typeof navigator !== 'undefined' && 'serial' in navigator
+
+/** Pick the hub's USB port (Chrome / Edge on a computer or Android). */
+export async function connectUsb() {
+  if (!hasWebSerial()) {
+    useHw.setState({ error: 'This browser has no Web Serial. Use Chrome or Edge on a computer or Android, or the Wi-Fi hub.' })
+    return
+  }
+  await disconnect()
+  useHw.setState({ status: 'connecting', error: null })
+  let port: SerialPort
+  try {
+    port = await navigator.serial.requestPort()
+    await port.open({ baudRate: 115200 })
+  } catch (err) {
+    useHw.setState({ status: 'off', error: (err as DOMException)?.name === 'NotFoundError' ? null : message(err) })
+    return
+  }
+  const reader = port.readable!.getReader()
+  const writer = port.writable!.getWriter()
+  const encoder = new TextEncoder()
+  const decoder = new TextDecoder()
+  const split = lineSplitter((line) => { const e = decode(line); if (e) onEvent(e) })
+  let closing = false
+  const t: Transport = {
+    write: (text) => { writer.write(encoder.encode(text)).catch(() => {}) },
+    close: async () => {
+      closing = true
+      await reader.cancel().catch(() => {})
+      await writer.close().catch(() => {})
+      await port.close().catch(() => {})
+    },
+  }
+  attached(t, 'usb')
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      split(decoder.decode(value, { stream: true }))
+    }
+  } catch (err) {
+    if (!closing) detached(`USB hub dropped: ${message(err)}`)
+  } finally {
+    reader.releaseLock()
+  }
+  if (!closing && transport === t) detached('USB hub disconnected')
+}
+
+/** Connect to a Wi-Fi hub. Browsers only allow ws:// from a page served over http (npm run dev). */
+export async function connectWifi(url: string) {
+  await disconnect()
+  useHw.setState({ status: 'connecting', error: null, wsUrl: url })
+  let ws: WebSocket
+  try {
+    ws = new WebSocket(url)
+  } catch (err) {
+    const https = location.protocol === 'https:' && url.startsWith('ws:')
+    useHw.setState({ status: 'off', error: https ? 'This page is on https, so the browser blocks ws://. Open the app from npm run dev (http) on the same Wi-Fi, or use USB.' : message(err) })
+    return
+  }
+  const split = lineSplitter((line) => { const e = decode(line); if (e) onEvent(e) })
+  let t: Transport | null = null
+  ws.onopen = () => {
+    t = { write: (text) => { if (ws.readyState === WebSocket.OPEN) ws.send(text) }, close: async () => ws.close() }
+    attached(t, 'wifi')
+  }
+  ws.onmessage = (m) => split(String(m.data) + '\n')
+  ws.onclose = () => {
+    if (t && transport === t) detached('Wi-Fi hub disconnected')
+    else if (!t) useHw.setState({ status: 'off', error: `Could not reach ${url}` })
+  }
+}
