@@ -1,14 +1,14 @@
 import { formatDeltaCompact } from '../lib/units'
-import { MAGNIFY_MAX, TIME_SCALE_MAX, useActive, useStore, type ViewName } from '../store'
+import { MAGNIFY_MAX, TIME_SCALE_MAX, TIME_SCALE_MIN, TIME_SCALE_STEP, useActive, useStore, type ViewName } from '../store'
 import { LEGEND_GRADIENT } from './colors'
 
 const VIEWS: [ViewName, string][] = [['iso', 'ISO'], ['front', 'FRONT'], ['side', 'SIDE'], ['plan', 'PLAN']]
 
-function Slider({ label, value, min, max, title, onChange }: { label: string; value: number; min: number; max: number; title: string; onChange(v: number): void }) {
+function Slider({ label, value, min, max, step = 1, title, onChange }: { label: string; value: number; min: number; max: number; step?: number; title: string; onChange(v: number): void }) {
   return (
     <label className="slider" title={title}>
       <span>{label}</span>
-      <input type="range" min={min} max={max} step={1} value={value} onChange={(e) => onChange(Number(e.target.value))} onPointerDown={(e) => e.stopPropagation()} />
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} onPointerDown={(e) => e.stopPropagation()} />
     </label>
   )
 }
@@ -32,7 +32,7 @@ export function ViewBar() {
       />
       <Slider
         label={`SIM SPEED ${ui.timeScale}×`}
-        value={ui.timeScale} min={1} max={TIME_SCALE_MAX}
+        value={ui.timeScale} min={TIME_SCALE_MIN} max={TIME_SCALE_MAX} step={TIME_SCALE_STEP}
         title="How fast the sim clock runs while you hold GO or a winch switch"
         onChange={(v) => setUi({ timeScale: v })}
       />

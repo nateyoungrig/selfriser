@@ -158,7 +158,10 @@ const afterRun = (s: Session, heightsIn: number[], seconds: number, dirs: Switch
 
 /** Slider ranges for the 3D magnifier and the sim clock. */
 export const MAGNIFY_MAX = 20
-export const TIME_SCALE_MAX = 10
+/** Sim clock runs at least 5x real time; the slider steps by 5 up to 50x. */
+export const TIME_SCALE_MIN = 5
+export const TIME_SCALE_MAX = 50
+export const TIME_SCALE_STEP = 5
 
 export const displayHeights = (s: Session) => s.enteredIn.map((e, i) => e ?? s.predictedIn[i])
 
@@ -245,7 +248,7 @@ export const useStore = create<State>()(
         winchSwitch: {},
         past: {},
         future: {},
-        ui: { view: 'iso', viewNonce: 0, exaggeration: 5, timeScale: 1, levelTarget: 'median', denom: 1 },
+        ui: { view: 'iso', viewNonce: 0, exaggeration: 5, timeScale: TIME_SCALE_MIN, levelTarget: 'median', denom: 1 },
         selected: null,
         entryText: '',
         sheet: null,
@@ -285,7 +288,7 @@ export const useStore = create<State>()(
           set((st) => ({
             winchSwitch: { ...st.winchSwitch, [c.rigId]: c.rig.towers.map(() => 1) },
             selected: null,
-            ui: { ...st.ui, view: 'iso', viewNonce: st.ui.viewNonce + 1, timeScale: 1 },
+            ui: { ...st.ui, view: 'iso', viewNonce: st.ui.viewNonce + 1, timeScale: TIME_SCALE_MIN },
           }))
         },
         undo: () => travel('past', 'future'),
@@ -330,7 +333,10 @@ export const useStore = create<State>()(
       partialize: (st) => ({ rigId: st.rigId, sessions: st.sessions, settings: st.settings, winchSwitch: st.winchSwitch, ui: st.ui }),
       merge: (saved, current) => {
         const persisted = (saved ?? {}) as Partial<State>
-        return { ...current, ...persisted, ui: { ...current.ui, ...persisted.ui } }
+        const ui = { ...current.ui, ...persisted.ui }
+        // Older saves could hold a slower clock than the slider now allows.
+        ui.timeScale = Math.max(TIME_SCALE_MIN, ui.timeScale)
+        return { ...current, ...persisted, ui }
       },
     },
   ),
