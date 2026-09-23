@@ -25,13 +25,13 @@ export function ViewBar() {
       </div>
       {/* Drawing aid only: heights and spacing are true, the out-of-level is drawn k times bigger than life. */}
       <Slider
-        label={ui.exaggeration === 1 ? 'MAGNIFY OFF' : `MAGNIFY ×${ui.exaggeration}`}
+        label="MAGNIFY STRESS"
         value={ui.exaggeration} min={1} max={MAGNIFY_MAX}
         title="Magnifies the out-of-level in the 3D view so inches show on a 260' roof. Heights, tags and colors stay true."
         onChange={(v) => setUi({ exaggeration: v })}
       />
       <Slider
-        label={`SIM SPEED ${ui.timeScale}×`}
+        label="SIM SPEED"
         value={ui.timeScale} min={TIME_SCALE_MIN} max={TIME_SCALE_MAX} step={TIME_SCALE_STEP}
         title="How fast the sim clock runs while you hold GO or a winch switch"
         onChange={(v) => setUi({ timeScale: v })}
