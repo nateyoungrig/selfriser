@@ -33,59 +33,59 @@ export function TowerGrid() {
 
   const totalKips = loadsLb.reduce((s, v) => s + v, 0) / 1000
 
-  // Cards grouped by stage row so a narrow screen can wrap each row on its own.
-  const stageRows = useMemo(() => {
-    const byRow = new Map<number, number[]>()
-    rig.towers.forEach((_, i) => byRow.set(rows[i], [...(byRow.get(rows[i]) ?? []), i]))
-    return [...byRow.entries()].sort(([a], [b]) => a - b).map(([, idx]) => idx.sort((a, b) => cols[a] - cols[b]))
-  }, [rig, rows, cols])
+  // Row names for the narrow (rotated) layout: upstage on the left, downstage on the right.
+  const nRows = Math.max(...rows) + 1
+  const rowName = (r: number) => (r === 0 ? 'UPSTAGE' : r === nRows - 1 ? 'DOWNSTAGE' : 'MID')
 
   return (
     <div className="grid-wrap">
-      <div className="grid-edge">UPSTAGE</div>
-      {stageRows.map((idx, r) => (
-        <div key={r} className="tower-row" style={{ '--cols': nCols, '--cols-narrow': Math.ceil(nCols / 2) } as React.CSSProperties}>
-          {idx.map((i) => {
-            const t = rig.towers[i]
-            const dev = report.devIn[i]
-            const devColor = deviationColor(dev, rig.tolerance.stopIn)
-            const estimated = ran && session.enteredIn[i] === null
-            // Bar grows up from center when high, down when low; full height = stop tolerance.
-            const fill = Math.min(1, Math.abs(dev) / rig.tolerance.stopIn) * 50
-            return (
-              <div
-                key={t.id} role="button" tabIndex={0}
-                className={`cell ${report.towerStatus[i]} ${selected === i ? 'selected' : ''} ${estimated ? 'estimated' : ''} ${switches[i] === 0 ? 'off' : ''}`}
-                style={{ '--col': cols[i] + 1 } as React.CSSProperties}
-                onClick={() => select(selected === i ? null : i)}
-              >
-                <span className="devbar"><i style={{ height: `${fill}%`, [dev >= 0 ? 'bottom' : 'top']: '50%', background: devColor }} /></span>
-                <div className="cell-head">
+      {/* Wide: plan view, upstage on top. Narrow: the plan turned on its side, stage right at the top. */}
+      <div className="grid-edge edge-wide">UPSTAGE</div>
+      <div className="grid-cols-head edge-narrow" style={{ '--rows': nRows } as React.CSSProperties}>
+        {Array.from({ length: nRows }, (_, r) => <span key={r}>{rowName(r)}</span>)}
+      </div>
+      <div className="tower-grid" style={{ '--cols': nCols, '--rows': nRows } as React.CSSProperties}>
+        {rig.towers.map((t, i) => {
+          const dev = report.devIn[i]
+          const devColor = deviationColor(dev, rig.tolerance.stopIn)
+          const estimated = ran && session.enteredIn[i] === null
+          // Bar grows up from center when high, down when low; full height = stop tolerance.
+          const fill = Math.min(1, Math.abs(dev) / rig.tolerance.stopIn) * 50
+          return (
+            <div
+              key={t.id} role="button" tabIndex={0}
+              className={`cell ${report.towerStatus[i]} ${selected === i ? 'selected' : ''} ${estimated ? 'estimated' : ''} ${switches[i] === 0 ? 'off' : ''}`}
+              style={{ '--col': cols[i] + 1, '--row': rows[i] + 1 } as React.CSSProperties}
+              onClick={() => select(selected === i ? null : i)}
+            >
+              <span className="devbar"><i style={{ height: `${fill}%`, [dev >= 0 ? 'bottom' : 'top']: '50%', background: devColor }} /></span>
+              <div className="cell-head">
+                <span className="num-wrap">
                   <span className="winch-num">{t.label}</span>
                   {(t.motors ?? 1) > 1 && <span className="cell-motors" title={`${t.motors} ${rig.lift}s on this tower, run together`}>×{t.motors}</span>}
-                  <span className="cell-dev" style={{ color: devColor }}>{formatDeltaCompact(dev)}</span>
-                </div>
-                {/* The height is the field: picked, it shows what is being typed with a caret. */}
-                <span
-                  className={`cell-height ${selected === i ? 'editing' : ''} ${estimated && !(selected === i && entryText) ? 'est' : ''}`}
-                  title={selected === i ? 'Type on the pad below' : estimated ? 'Sim estimate (not measured since the last stop). Tap to enter a measurement.' : 'Measured. Tap to change.'}
-                >
-                  {selected === i && entryText ? entryText : formatCompact(heightsIn[i])}
                 </span>
-                <span
-                  className={`cell-load ${ratedPct[i] > 100 ? 'over' : ratedPct[i] > 85 ? 'warm' : ''}`}
-                  title={`${(loadsLb[i] / 1000).toFixed(1)} kips on this tower, ${Math.round(ratedPct[i])}% of the tower's ${rig.lift} rating${(t.motors ?? 1) > 1 ? ` (${t.motors} ${rig.lift}s)` : ''}${(t.partsOfLine ?? rig.winch.partsOfLine) > 1 ? ` (${t.partsOfLine ?? rig.winch.partsOfLine} parts)` : ''}, ${signedPct(overPct[i])} vs its share with the roof level`}
-                >
-                  <b style={{ color: ratedPct[i] > 100 ? 'var(--stop)' : loadColor(overPct[i]) }}>{(loadsLb[i] / 1000).toFixed(1)}k</b>
-                  <i>{Math.round(ratedPct[i])}%</i>
-                </span>
-                <SwitchControl i={i} value={switches[i]} size="large" />
+                <span className="cell-dev" style={{ color: devColor }}>{formatDeltaCompact(dev)}</span>
               </div>
-            )
-          })}
-        </div>
-      ))}
-      <div className="grid-edge">DOWNSTAGE &middot; AUDIENCE <span className="grid-total" title={`Total load on all the ${rig.lift} lines`}>{totalKips.toFixed(0)} kips</span></div>
+              {/* The height is the field: picked, it shows what is being typed with a caret. */}
+              <span
+                className={`cell-height ${selected === i ? 'editing' : ''} ${estimated && !(selected === i && entryText) ? 'est' : ''}`}
+                title={selected === i ? 'Type on the pad below' : estimated ? 'Sim estimate (not measured since the last stop). Tap to enter a measurement.' : 'Measured. Tap to change.'}
+              >
+                {selected === i && entryText ? entryText : formatCompact(heightsIn[i])}
+              </span>
+              <span
+                className={`cell-load ${ratedPct[i] > 100 ? 'over' : ratedPct[i] > 85 ? 'warm' : ''}`}
+                title={`${(loadsLb[i] / 1000).toFixed(1)} kips on this tower, ${Math.round(ratedPct[i])}% of the tower's ${rig.lift} rating${(t.motors ?? 1) > 1 ? ` (${t.motors} ${rig.lift}s)` : ''}${(t.partsOfLine ?? rig.winch.partsOfLine) > 1 ? ` (${t.partsOfLine ?? rig.winch.partsOfLine} parts)` : ''}, ${signedPct(overPct[i])} vs its share with the roof level`}
+              >
+                <b style={{ color: ratedPct[i] > 100 ? 'var(--stop)' : loadColor(overPct[i]) }}>{(loadsLb[i] / 1000).toFixed(1)}k</b>
+                <i>{Math.round(ratedPct[i])}%</i>
+              </span>
+              <SwitchControl i={i} value={switches[i]} size="large" />
+            </div>
+          )
+        })}
+      </div>
+      <div className="grid-edge"><span className="edge-wide">DOWNSTAGE &middot; AUDIENCE</span><span className="edge-narrow">STAGE RIGHT at top &middot; STAGE LEFT at bottom</span> <span className="grid-total" title={`Total load on all the ${rig.lift} lines`}>{totalKips.toFixed(0)} kips</span></div>
     </div>
   )
 }

@@ -102,12 +102,20 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 .grid-wrap { display: flex; flex-direction: column; gap: 4px; container-type: inline-size; }
 .grid-edge { position: relative; font-size: 9px; letter-spacing: 0.14em; color: var(--dim); text-align: center; }
 .grid-total { position: absolute; right: 0; letter-spacing: 0.02em; }
-.tower-row { display: grid; gap: 5px; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
-.tower-row + .tower-row { margin-top: 4px; }
-/* Narrow: each stage row wraps to two lines of cards rather than shrinking the cards. */
-@container (max-width: 539px) { .tower-row { grid-template-columns: repeat(var(--cols-narrow), minmax(0, 1fr)); } }
-/* Wide: cards sit in their plan column so a short row (two center towers) lines up under the right ones. */
-@container (min-width: 540px) { .tower-row > .cell { grid-column: var(--col); } }
+.tower-grid { display: grid; gap: 5px; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+/* Every card sits at its plan position, so a short row (two center towers) lines up over the right columns. */
+.tower-grid > .cell { grid-column: var(--col); grid-row: var(--row); }
+.grid-cols-head { display: none; }
+.edge-narrow { display: none; }
+/* Narrow: turn the plan on its side. Stage right at the top, upstage on the left, downstage on the right,
+   so cards keep their real neighbors and the downstage column reads 1, 2, 3 ... down the screen. */
+@container (max-width: 539px) {
+  .tower-grid { grid-template-columns: repeat(var(--rows), minmax(0, 1fr)); }
+  .tower-grid > .cell { grid-column: var(--row); grid-row: var(--col); }
+  .edge-wide { display: none; }
+  .edge-narrow { display: inline; }
+  .grid-cols-head.edge-narrow { display: grid; grid-template-columns: repeat(var(--rows), minmax(0, 1fr)); gap: 5px; font-size: 9px; letter-spacing: 0.14em; color: var(--dim); text-align: center; }
+}
 .cell {
   position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 8px 8px 8px 16px; min-width: 0;
   border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel-2); text-align: left; overflow: hidden;
@@ -120,7 +128,9 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 .cell-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .cell-dev { font-family: var(--cond); font-size: 17px; font-weight: 800; white-space: nowrap; margin-left: auto; }
 /* Towers with two motors on one sleeve block get a small tag next to the number. */
-.cell-motors { font-family: var(--cond); font-size: 11px; font-weight: 800; color: var(--num); border: 1px solid var(--num-line); border-radius: 5px; padding: 2px 4px; margin-left: 5px; line-height: 1; }
+/* Paired motors: a badge on the number pill's shoulder, so it costs no width in the card. */
+.num-wrap { position: relative; display: inline-block; }
+.cell-motors { position: absolute; top: -7px; right: -13px; font-family: var(--cond); font-size: 10px; font-weight: 800; line-height: 1; color: #1a1030; background: var(--num); border-radius: 4px; padding: 2px 3px; }
 /* The height is the field. It always stays white: an estimate goes italic with an EST tag. */
 .cell-height {
   display: flex; align-items: center; gap: 1px; min-height: 40px; padding: 4px 6px; margin: 0 -2px; border-radius: 8px;
