@@ -11,8 +11,9 @@ those move at half speed). Vendor drawings stay out of the repo; dimensions are 
 A fourth tab, **MODEL**, is a tabletop scale model with real motors: a wooden frame on four legs, a
 worm-gear motor and a laser on every tower, and a controller per tower. **LINK** connects the app to it
 over USB or Wi-Fi, and then GO, bumps and the bump list drive the model while its lasers fill in the
-heights. Parts, wiring, firmware and a pretend hub for trying it without hardware:
-[`hardware/README.md`](hardware/README.md).
+heights. On the three real roofs the same link is **monitor only**: lasers on the real towers report live
+heights and the app sounds an alarm at the stop tolerance, but it can never run a hoist. Parts, wiring,
+firmware and a pretend hub for trying it without hardware: [`hardware/README.md`](hardware/README.md).
 
 ## Using it on a lift
 

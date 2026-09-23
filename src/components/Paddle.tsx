@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { pressLocal, releaseLocal, startRun, stopRun } from '../hold'
+import { STALE_MS, towerNumber, useHw, useMonitorMode } from '../hw/link'
 import { formatCompact, formatDeltaCompact } from '../lib/units'
 import type { Direction } from '../lib/winch'
 import { liftTag, useActive, useStore } from '../store'
@@ -16,7 +17,26 @@ export function Paddle() {
   const running = useStore((s) => s.running)
   const selected = useStore((s) => s.selected)
   const setAllSwitches = useStore((s) => s.setAllSwitches)
+  const linked = useHw((s) => s.status === 'live')
+  const reports = useHw((s) => s.towers)
+  const alarm = useHw((s) => s.alarm)
+  const monitor = useMonitorMode()
   useEffect(() => stopRun, [])
+
+  // Monitor only: no GO, no local UP / DOWN. The hoists run from their own controls; this watches.
+  if (linked && monitor) {
+    const now = Date.now()
+    const lasers = rig.towers.filter((_, i) => { const r = reports[towerNumber(i)]; return r && now - r.at < STALE_MS && r.s !== 'nosensor' }).length
+    return (
+      <div className={`paddle monitor ${alarm ? 'alarm' : ''}`}>
+        <div className="monitor-panel">
+          <b>{alarm ?? 'MONITOR ONLY'}</b>
+          <span>Lasers reading on {lasers} of {rig.towers.length} towers{lasers < rig.towers.length ? ' (type the rest from a tape)' : ''}</span>
+          <span className="dim">Run the {rig.lift === 'motor' ? 'motors' : 'winches'} from their own controls. This app reads heights and never runs a {rig.lift}.</span>
+        </div>
+      </div>
+    )
+  }
 
   const moving = switches.map((sw, i) => (selected !== null ? i === selected : sw !== 0))
   const moved = session.predictedIn.map((v, i) => v - session.baselineIn[i]).filter((_, i) => moving[i])

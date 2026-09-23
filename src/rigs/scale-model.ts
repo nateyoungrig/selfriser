@@ -90,4 +90,5 @@ export const scaleModel: Rig = {
   // Scaled from the full-size 3" / 6" by roughly the 1:24 the frame is to Zedd's Dead.
   tolerance: { warnIn: 0.25, stopIn: 0.5 },
   displayDenom: 8,
+  hardwareControl: true,
 }

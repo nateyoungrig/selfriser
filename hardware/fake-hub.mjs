@@ -2,27 +2,32 @@
 // A pretend hub with pretend towers, for trying the app's LINK before anything is soldered.
 // Speaks the same JSON lines as the real hub over a WebSocket (no dependencies).
 //
-//   node hardware/fake-hub.mjs            ws://localhost:8181, 4 towers
-//   node hardware/fake-hub.mjs 12 8181    12 towers
+//   node hardware/fake-hub.mjs                       ws://localhost:8181, 4 model towers
+//   node hardware/fake-hub.mjs 12 8181               12 towers
+//   node hardware/fake-hub.mjs 12 8181 --monitor     12 full-size monitor-only towers (EDCO)
 //
 // Then `npm run dev`, open the app over http, LINK -> CONNECT WI-FI HUB with ws://localhost:8181.
-// Each tower runs at its own speed (heavier corners are slower), with laser noise, the 400 ms
-// deadman, soft limits and GOTO, like the firmware.
+// Model towers run at their own speeds (heavier corners are slower), with laser noise, the 400 ms
+// deadman, soft limits and GOTO, like the firmware. Monitor towers ignore the app, like the
+// monitor-only firmware: a pretend crew runs a lift on the hoist controls, 16 fpm with each tower a
+// few percent off, stopping every 20 s to bump the high towers back.
 
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 
-const count = Number(process.argv[2] ?? 4)
-const port = Number(process.argv[3] ?? 8181)
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+const monitor = process.argv.includes('--monitor')
+const count = Number(args[0] ?? 4)
+const port = Number(args[1] ?? 8181)
 
 const towers = Array.from({ length: count }, (_, i) => ({
   n: i + 1,
   h: 0,
   // in/s: about 30 rpm on a 3/4" spool, each motor a few percent off, going up; lowering is a bit faster.
-  upIps: 1.2 * (1 - 0.06 * Math.sin(i * 2.3 + 1)),
-  downIps: 1.3 * (1 - 0.03 * Math.sin(i * 1.7)),
-  zeroMm: 60 + i * 3,
-  maxIn: 30,
+  upIps: monitor ? 3.2 * (1 - 0.025 * Math.sin(i * 2.3 + 1)) : 1.2 * (1 - 0.06 * Math.sin(i * 2.3 + 1)),
+  downIps: monitor ? 3.3 * (1 - 0.015 * Math.sin(i * 1.7)) : 1.3 * (1 - 0.03 * Math.sin(i * 1.7)),
+  zeroMm: monitor ? 300 + i * 20 : 60 + i * 3,
+  maxIn: monitor ? 66 * 12 : 30,
   mode: 'idle', // idle | run | goto
   runDir: 0,
   runUntil: 0,
@@ -46,6 +51,10 @@ function handle(line) {
   try { m = JSON.parse(line) } catch { return }
   const now = Date.now()
   const pick = (n) => towers.filter((t) => !n || t.n === n)
+  if (monitor && ['run', 'stop', 'goto'].includes(m.t)) {
+    console.log(`monitor-only tower got "${m.t}": ignored (the real firmware has no motor outputs)`)
+    return
+  }
   if (m.t === 'run') {
     for (const t of towers) {
       t.mode = 'run'
@@ -98,11 +107,26 @@ server.on('upgrade', (req, socket) => {
   console.log('app connected')
 })
 
+/** The pretend crew on a monitor rig: 20 s runs up, then bump anyone more than 1" above the lowest back down. */
+let crewClock = 0
+function crew(dt) {
+  crewClock += dt
+  const phase = crewClock % 30
+  const low = Math.min(...towers.map((t) => t.h))
+  for (const t of towers) {
+    const top = t.h >= t.maxIn - 1
+    if (phase < 20 && !top) { t.mode = 'run'; t.runDir = 1; t.runUntil = Date.now() + 400 }
+    else if (phase >= 20 && t.h - low > 1) { t.mode = 'goto'; t.target = low }
+    else if (t.mode !== 'goto') { t.mode = 'idle'; t.runDir = 0 }
+  }
+}
+
 let last = Date.now()
 setInterval(() => {
   const now = Date.now()
   const dt = (now - last) / 1000
   last = now
+  if (monitor && clients.size) crew(dt)
   for (const t of towers) {
     if (t.mode === 'run' && now > t.runUntil) { t.mode = 'idle'; t.runDir = 0 }
     let want = t.mode === 'run' ? t.runDir : 0
@@ -121,10 +145,12 @@ setInterval(() => {
     if (now - t.lastSent >= (t.motor ? 50 : 200)) {
       t.lastSent = now
       const noisy = t.h + (Math.random() - 0.5) * 0.04
-      emit({ t: 'tel', n: t.n, h: Math.round(noisy * 1000) / 1000, mm: Math.round(t.zeroMm + noisy * 25.4), s: t.state, d: t.motor, q: 0, max: t.maxIn })
+      // Monitor firmware never reports a motor: it doesn't know one is there.
+      const tel = { t: 'tel', n: t.n, h: Math.round(noisy * 1000) / 1000, mm: Math.round(t.zeroMm + noisy * 25.4), s: monitor ? 'idle' : t.state, d: monitor ? 0 : t.motor, q: 0, max: t.maxIn }
+      emit(monitor ? { ...tel, mon: 1 } : tel)
     }
   }
 }, 20)
 setInterval(() => emit({ t: 'hub', fw: 'fake-0.1.0', net: 1, ch: 1, towers: towers.map((t) => t.n) }), 1000)
 
-server.listen(port, () => console.log(`fake hub on ws://localhost:${port} with ${count} towers`))
+server.listen(port, () => console.log(`fake hub on ws://localhost:${port} with ${count} ${monitor ? 'monitor-only full-size' : 'model'} towers`))

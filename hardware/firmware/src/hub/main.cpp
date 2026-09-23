@@ -177,6 +177,7 @@ void flushTelemetry() {
     doc["d"] = t.dir;
     doc["q"] = t.rangeStatus;
     doc["max"] = roundf(t.maxIn * 100) / 100;
+    if (t.flags & wire::FLAG_MONITOR) doc["mon"] = 1;
     String out;
     serializeJson(doc, out);
     emit(out);

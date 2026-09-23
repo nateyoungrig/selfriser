@@ -75,8 +75,8 @@ export function TowerGrid() {
               {/* The height is the field: picked, it shows what is being typed with a caret. */}
               <span
                 className={`cell-height ${selected === i ? 'editing' : ''} ${estimated && !(selected === i && entryText) ? 'est' : ''} ${hw ? (hw === 'LASER' ? 'hw' : 'hw bad') : ''}`}
-                data-hw={hw}
-                title={selected === i ? 'Type on the pad below' : estimated ? 'Sim estimate (not measured since the last stop). Tap to enter a measurement.' : 'Measured. Tap to change.'}
+                data-hw={hw === 'LASER' ? '' : hw}
+                title={hw ? (hw === 'LASER' ? 'Laser reading, live' : `Tower controller: ${hw}`) : selected === i ? 'Type on the pad below' : estimated ? 'Sim estimate (not measured since the last stop). Tap to enter a measurement.' : 'Measured. Tap to change.'}
               >
                 {selected === i && entryText ? entryText : formatCompact(heightsIn[i])}
               </span>

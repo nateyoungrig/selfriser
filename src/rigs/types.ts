@@ -99,4 +99,9 @@ export interface Rig {
   tolerance: { warnIn: number; stopIn: number }
   /** Default display precision, 1/denom inch (the scale model wants eighths). */
   displayDenom?: number
+  /**
+   * The app may drive this rig's motors through the hub. Only the tabletop model: on a real roof the
+   * hoists stay on their own rated controls and a linked hub is monitor only, whatever else is set.
+   */
+  hardwareControl?: boolean
 }

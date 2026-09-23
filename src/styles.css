@@ -279,10 +279,18 @@ td .field input[type='number'] { width: 70px; }
 .link-btn.live i { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
 header nav button.stop-all { color: #fff; background: #7f1d1d; border-color: var(--stop); font-weight: 800; }
 .hw-notice { position: absolute; bottom: 44px; left: 10px; right: 10px; z-index: 6; text-align: left; font-size: 12px; color: #fff; background: rgba(127, 29, 29, 0.92); border-color: var(--stop); }
-.cell-height.hw::after { content: attr(data-hw); font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; color: var(--ok); border: 1px solid var(--ok); border-radius: 4px; padding: 1px 4px; margin-left: 6px; }
-.cell-height.hw.bad::after { color: var(--stop); border-color: var(--stop); }
+/* Live laser: a green dot after the height (fits a 12-tower grid). A fault spells itself out in red. */
+.cell-height.hw::after { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 6px var(--ok); margin-left: 6px; }
+.cell-height.hw.bad::after { content: attr(data-hw); width: auto; height: auto; border-radius: 4px; background: none; box-shadow: none; font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; color: var(--stop); border: 1px solid var(--stop); padding: 1px 4px; }
 .link-state { font-size: 12px; font-weight: 700; color: var(--ok); }
 .hint.bad { color: #fca5a5; }
 .panel code { font-size: 11px; background: var(--panel-2); border-radius: 4px; padding: 1px 4px; }
 .panel.link input.text { flex: 1 1 220px; min-width: 0; }
 .hub-log { margin: 0; max-height: 160px; overflow: auto; font-size: 11px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; white-space: pre-wrap; }
+.paddle.monitor { padding: 8px; }
+.monitor-panel { display: flex; flex-direction: column; gap: 4px; justify-content: center; min-height: 110px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.monitor-panel b { font-family: var(--cond); font-size: 22px; font-weight: 800; letter-spacing: 0.04em; color: var(--accent); }
+.monitor-panel span { font-size: 12px; }
+.paddle.monitor.alarm .monitor-panel { border-color: var(--stop); background: #3b0d0d; animation: throb 0.9s ease-in-out infinite; }
+.paddle.monitor.alarm .monitor-panel b { color: #fff; }
+.hw-alarm { position: absolute; bottom: 44px; left: 10px; right: 10px; z-index: 6; padding: 10px 12px; border-radius: 10px; font-family: var(--cond); font-size: 20px; font-weight: 800; color: #fff; background: rgba(185, 28, 28, 0.95); border: 1px solid var(--stop); animation: throb 0.9s ease-in-out infinite; }

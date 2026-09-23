@@ -8,11 +8,12 @@ app's **MODEL** tab drives the real thing:
 - **GO** and the ▲ / OFF / ▼ switches run the real motors, each at whatever speed it really turns.
 - A tap on a switch **bumps** that tower ⅛" (Settings), closed-loop on its own laser.
 - **BUMPS → RUN THESE ON THE MODEL** sends every tower to its level height at once.
-- The lasers fill in the heights (green `LASER` badge on each card), so the contour plot, the worst pair and
+- The lasers fill in the heights (green dot after each height), so the contour plot, the worst pair and
   the load shift you see are what the model is actually doing.
 
-It is the same app and the same wire format a full-size system would use, with a laser and a controller on
-each real tower.
+The same app, hub and wire format work on a full-size roof in **monitor only** mode: a laser and a
+controller on each real tower report heights, and nothing in the app can run a hoist (see
+[Full size: monitor only](#full-size-monitor-only)).
 
 ```
  phone / laptop ──USB──▶ HUB (ESP32-C3) ··· ESP-NOW radio ···▶ TOWER 1..16 (ESP32-C3 + laser + motor)
@@ -142,11 +143,54 @@ a laptop on the same Wi-Fi with `npm run dev` and open `http://<laptop>:5173` on
 ```
 npm run fake-hub          # 4 pretend towers on ws://localhost:8181
 npm run dev
+npm run fake-hub -- 12 8181 --monitor   # or 12 full-size monitor-only towers for the EDCO tab
 ```
 
 Open `http://localhost:5173`, **MODEL → LINK → CONNECT WI-FI HUB** with `ws://localhost:8181`. The pretend
 towers run at slightly different speeds, with laser noise, the deadman, soft limits and GOTO, like the
-firmware.
+firmware. With `--monitor` they ignore the app and a pretend crew runs a 16 fpm lift, stopping every 20 s to
+bump the high towers back.
+
+## Full size: monitor only
+
+On a real roof the hoists or winches stay on their own rated controls and pendant (ANSI E1.6-1). The app
+and this hardware only **measure**: live height at every tower, the level picture, the worst pair, the bump
+list for the crew to call, and an alarm at the stop tolerance. Three layers keep it that way:
+
+1. **Firmware:** the `monitor` build has no motor outputs at all. The motor pins are never set up, and
+   RUN / GOTO / STOP from the hub are ignored. Each tower tells the app it is monitor-only.
+2. **Rig:** only the scale model is allowed to drive motors (`hardwareControl` in its rig file). On EDCO,
+   Zedd's Dead and Niteharts a linked hub is always monitor only.
+3. **App:** in monitor mode GO, the switches' bumps and the header STOP are gone or refuse with a notice, and
+   no run or goto command leaves the app. The model has a **DRIVE THE MODEL / MONITOR ONLY** switch in LINK
+   to rehearse the full-size workflow.
+
+The paddle area becomes a MONITOR ONLY panel. When two neighbouring towers with live lasers are at the stop
+tolerance, the app shows **STOP: 3-4 are 6" apart** full-width, beeps and vibrates the phone every 3 s until
+they're back inside. That is a prompt for the operator to stop the hoists, not a stop itself.
+
+### Parts per tower, about $110-130
+
+| Part | Notes | ~$ |
+|---|---|---|
+| [DFRobot SEN0366](https://www.dfrobot.com/product-2108.html) laser | Red-dot phase-shift laser, 80 m indoors / 50 m outdoors, ±1 mm, UART. Also at DigiKey and Mouser. | 70 |
+| ESP32 with an external antenna connector, and a 2.4 GHz antenna | For range across a site: ESP32-C3 or S3 boards with a U.FL / IPEX jack. | 15 |
+| IP65 enclosure, cable glands | | 15 |
+| Power | 12 V battery with a 5 V buck, or a small 120 V to 5 V supply. Never tap the hoist's 480 V. | 10-15 |
+| Bracket and target | Laser on the sleeve block looking down; a matte white or orange target plate on the deck under it. Outdoors in sun the plate makes the difference. | 10 |
+
+Wiring: SEN0366 **VCC** to 3.3 V (it runs on 3.3-5 V; at 3.3 V its logic matches the ESP32), **GND**,
+its **TX** to GPIO **20**, its **RX** to GPIO **21**. It's a Class 2 visible laser: aim it away from people's
+eyes.
+
+```
+pio run -e monitor -t upload        # SEN0366, monitor only
+pio run -e monitor-vl53 -t upload   # the model's VL53L1X towers as monitor only
+```
+
+Set the tower number the same way (`tower 7`). With the roof on the deck, **ZERO ALL** in LINK. The
+SEN0366 reports a few times a second, which at 16 fpm is a few inches of travel between readings; fine to
+watch, and the reason this is not a control loop.
 
 ## Safety rules in the tower firmware
 
@@ -172,6 +216,6 @@ reference. Hub ⇄ towers is packed structs over ESP-NOW broadcast, `firmware/in
 
 | hub → app | |
 |---|---|
-| `{"t":"tel","n":1,"h":12.345,"mm":456,"s":"run","d":1,"q":0,"max":30}` | per tower, 20 Hz moving / 5 Hz idle. `s`: idle, run, goto, limit, stall, nosensor |
+| `{"t":"tel","n":1,"h":12.345,"mm":456,"s":"run","d":1,"q":0,"max":30}` | per tower, 20 Hz moving / 5 Hz idle. `s`: idle, run, goto, limit, stall, nosensor. `"mon":1` from a monitor-only build |
 | `{"t":"hub","fw":"0.1.0","net":1,"ch":1,"towers":[1,2,3,4]}` | once a second |
 | `{"t":"log","m":"..."}` | hub messages |

@@ -10,7 +10,7 @@ import { Settings } from './components/Settings'
 import { LevelPanel } from './components/LevelPanel'
 import { Hotkeys } from './components/Hotkeys'
 import { LinkPanel } from './components/LinkPanel'
-import { sendStop, useHw } from './hw/link'
+import { sendStop, useHw, useMonitorMode } from './hw/link'
 
 const Gear = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -27,6 +27,8 @@ export default function App() {
   const lift = rig.lift
   const link = useHw((s) => s.status)
   const notice = useHw((s) => s.notice)
+  const alarm = useHw((s) => s.alarm)
+  const monitor = useMonitorMode()
   // Re-render everything when the display precision changes; the formatters read it from the store.
   useStore(activeDenom)
 
@@ -48,7 +50,8 @@ export default function App() {
           <button onClick={() => openSheet('level')}>BUMPS</button>
           {/* The model's link: a dot that goes green when a hub is connected, and a hard stop beside it. */}
           <button className={`link-btn ${link}`} title="Scale model link" onClick={() => openSheet('link')}><i />LINK</button>
-          {link === 'live' && <button className="danger stop-all" title="Stop every tower now" onClick={sendStop}>■ STOP</button>}
+          {/* Only when the app drives motors: in monitor mode it can't stop a real hoist, so it doesn't pretend to. */}
+          {link === 'live' && !monitor && <button className="danger stop-all" title="Stop every tower now" onClick={sendStop}>■ STOP</button>}
           <button className="icon" title="Settings" aria-label="Settings" onClick={() => openSheet('settings')}><Gear /></button>
         </nav>
       </header>
@@ -56,7 +59,8 @@ export default function App() {
       <section className="stage">
         <Scene />
         <ViewBar />
-        {notice && <button className="hw-notice" onClick={() => useHw.setState({ notice: null })}>{notice} ✕</button>}
+        {alarm && <div className="hw-alarm" role="alert">{alarm}</div>}
+        {notice && !alarm && <button className="hw-notice" onClick={() => useHw.setState({ notice: null })}>{notice} ✕</button>}
         <Legend />
         <div className="keys-hint">Space GO &middot; ↑↓ master run, or bump/run the picked {lift} &middot; ←→ pick {lift} (Esc = master) &middot; T switch ▲/○/▼ &middot; Ctrl+Z / Y undo redo &middot; WASD fly, Q/E height &middot; drag pan, right-drag orbit</div>
       </section>
@@ -74,7 +78,7 @@ export default function App() {
       {sheet && (
         <div className="sheet">
           <div className="sheet-head">
-            <h2>{sheet === 'level' ? 'Bump list' : sheet === 'link' ? 'Scale model link' : 'Settings'}</h2>
+            <h2>{sheet === 'level' ? 'Bump list' : sheet === 'link' ? 'Tower lasers link' : 'Settings'}</h2>
             <button onClick={() => openSheet(null)}>CLOSE ✕</button>
           </div>
           {sheet === 'level' ? <LevelPanel /> : sheet === 'link' ? <LinkPanel /> : <Settings />}

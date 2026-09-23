@@ -14,6 +14,23 @@ const GROWTH_IN = 1 / 16
  * working laser, at least one of them moving, reach the stop tolerance and the gap has grown since
  * the run began. Running to fix an out-of-level roof (the gap shrinking) is always allowed.
  */
+/**
+ * Monitor-only alarm: any neighbouring pair, both with a live laser, at the stop tolerance. Nothing
+ * here can stop the hoists, so there is no "getting worse" test: the crew needs to hear it.
+ */
+export function alarmPair(rig: Rig, heightsIn: number[], live: boolean[]): Trip | null {
+  const index = new Map(rig.towers.map((t, i) => [t.id, i]))
+  let worst: Trip | null = null
+  for (const [a, b] of rig.adjacency) {
+    const ia = index.get(a)!, ib = index.get(b)!
+    if (!live[ia] || !live[ib]) continue
+    const diff = heightsIn[ib] - heightsIn[ia]
+    if (Math.abs(diff) < rig.tolerance.stopIn) continue
+    if (!worst || Math.abs(diff) > Math.abs(worst.diffIn)) worst = { a, b, diffIn: diff }
+  }
+  return worst
+}
+
 export function interlockTrip(rig: Rig, heightsIn: number[], startIn: number[], live: boolean[], moving: boolean[]): Trip | null {
   const index = new Map(rig.towers.map((t, i) => [t.id, i]))
   let worst: Trip | null = null

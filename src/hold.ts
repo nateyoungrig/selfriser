@@ -1,6 +1,6 @@
 import type { Switch } from './lib/sim'
 import type { Direction } from './lib/winch'
-import { freshReport, hwLive, liveMask, sendRun, sendStop, send, towerNumber, useHw } from './hw/link'
+import { freshReport, hwLive, liveMask, monitorMode, sendRun, sendStop, send, towerNumber, useHw } from './hw/link'
 import { interlockTrip } from './hw/interlock'
 import { displayHeights, effectiveRig, useStore } from './store'
 
@@ -15,9 +15,12 @@ const activeRig = () => {
 }
 
 /** Hold GO: every winch runs in the direction given for it (0 = brake). */
+const MONITOR_NOTICE = 'Monitor only: the app reads the lasers and never runs a hoist. Run from the hoist controls.'
+
 export function startRun(dirs: Switch[]) {
   stopRun()
   if (!dirs.some(Boolean)) return
+  if (hwLive() && monitorMode()) { useHw.setState({ notice: MONITOR_NOTICE }); return }
   const live = hwLive()
   const st = useStore.getState()
   st.setRunning(true)
@@ -77,6 +80,7 @@ export function sendGoto(i: number, heightIn: number) {
 /** One bump: the sim moves the roof, or the linked tower runs bumpIn from where its laser says it is. */
 function bump(i: number, dir: Direction) {
   const st = useStore.getState()
+  if (hwLive() && monitorMode()) { useHw.setState({ notice: MONITOR_NOTICE }); return }
   const report = hwLive() ? freshReport(i) : null
   if (!report) {
     if (hwLive()) useHw.setState({ notice: `Tower ${activeRig().towers[i]?.label} isn't reporting, nothing to bump.` })

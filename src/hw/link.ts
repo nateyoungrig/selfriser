@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { effectiveRig, useStore } from '../store'
+import { displayHeights, effectiveRig, useStore } from '../store'
+import { formatDeltaCompact } from '../lib/units'
+import { alarmPair } from './interlock'
+import { armAlarm, soundAlarm } from './alarm'
 import type { Switch } from '../lib/sim'
 import { decode, encode, lineSplitter, type Command, type HubEvent, type HubStatus, type TowerState } from './protocol'
 
@@ -15,6 +18,7 @@ export interface LiveTower {
   d: -1 | 0 | 1
   q: number
   max: number
+  mon: boolean
   /** Date.now() of the last report. */
   at: number
 }
@@ -31,15 +35,22 @@ interface HwState {
   /** Why the last run was stopped by the app, shown until the next run. */
   notice: string | null
   log: string[]
-  /** Stop a master run when neighbours with live lasers reach the stop tolerance and are getting worse. */
+  /**
+   * Driving the model: stop a master run when neighbours with live lasers reach the stop tolerance and
+   * are getting worse. Monitor only: sound the alarm when they reach it.
+   */
   interlock: boolean
+  /** Monitor only on the model too (full-size rigs always are): the app never sends a motor command. */
+  monitor: boolean
+  /** A pair is at the stop tolerance right now (monitor alarm). */
+  alarm: string | null
   wsUrl: string
 }
 
 export const useHw = create<HwState>()(
   persist(
-    (): HwState => ({ status: 'off', via: null, error: null, hub: null, towers: {}, notice: null, log: [], interlock: true, wsUrl: 'ws://selfriser-hub.local:81' }),
-    { name: 'selfriser-hw', partialize: (s) => ({ interlock: s.interlock, wsUrl: s.wsUrl }) },
+    (): HwState => ({ status: 'off', via: null, error: null, hub: null, towers: {}, notice: null, log: [], interlock: true, monitor: false, alarm: null, wsUrl: 'ws://selfriser-hub.local:81' }),
+    { name: 'selfriser-hw', partialize: (s) => ({ interlock: s.interlock, monitor: s.monitor, wsUrl: s.wsUrl }) },
   ),
 )
 
@@ -59,6 +70,8 @@ let lastRunSent = 0
 export const hwLive = () => useHw.getState().status === 'live' && transport !== null
 
 export function send(cmd: Command) {
+  // Belt and braces: in monitor mode no motion command leaves the app, whoever asks.
+  if ((cmd.t === 'run' || cmd.t === 'goto') && monitorMode()) return
   transport?.write(encode(cmd))
 }
 
@@ -86,9 +99,26 @@ export function freshReport(i: number, now = Date.now()): LiveTower | null {
 
 export const liveMask = (n: number, now = Date.now()) => Array.from({ length: n }, (_, i) => freshReport(i, now) !== null)
 
+/**
+ * Monitor only: the app measures and never sends RUN / GOTO. Always on a full-size rig, on the model
+ * when switched on in LINK, and whenever a tower reports it was built without motor outputs.
+ */
+export function monitorMode(): boolean {
+  if (!activeRig().hardwareControl || useHw.getState().monitor) return true
+  return [...reports.values()].some((r) => r.mon && Date.now() - r.at < STALE_MS)
+}
+
+/** The same, for components: re-renders on the 10 Hz snapshot. */
+export function useMonitorMode(): boolean {
+  const rigControl = useStore((s) => !!effectiveRig(s.rigId, s.settings[s.rigId]).hardwareControl)
+  const monitor = useHw((s) => s.monitor)
+  const monTower = useHw((s) => Object.values(s.towers).some((r) => r.mon && Date.now() - r.at < STALE_MS))
+  return !rigControl || monitor || monTower
+}
+
 function onEvent(e: HubEvent) {
   if (e.t === 'tel') {
-    reports.set(e.n, { h: e.h, mm: e.mm, s: e.s, d: e.d, q: e.q, max: e.max, at: Date.now() })
+    reports.set(e.n, { h: e.h, mm: e.mm, s: e.s, d: e.d, q: e.q, max: e.max, mon: e.mon, at: Date.now() })
   } else if (e.t === 'hub') {
     useHw.setState({ hub: e })
   } else {
@@ -108,6 +138,26 @@ function pushLimits() {
 
 let pump: number | null = null
 let unsubscribe: (() => void) | null = null
+let lastBeep = 0
+
+/** Monitor only: keep the alarm in step with the lasers, and beep every few seconds while it holds. */
+function checkAlarm(now: number) {
+  const st = useStore.getState()
+  const session = st.sessions[st.rigId]
+  const rig = activeRig()
+  const trip = monitorMode() && useHw.getState().interlock && session ? alarmPair(rig, displayHeights(session), liveMask(rig.towers.length, now)) : null
+  if (!trip) {
+    if (useHw.getState().alarm) useHw.setState({ alarm: null })
+    return
+  }
+  const label = (id: string) => rig.towers.find((t) => t.id === id)?.label ?? id
+  const text = `STOP: ${label(trip.a)}-${label(trip.b)} are ${formatDeltaCompact(Math.abs(trip.diffIn)).replace('+', '')} apart`
+  if (useHw.getState().alarm !== text) useHw.setState({ alarm: text })
+  if (now - lastBeep > 3000) {
+    lastBeep = now
+    soundAlarm()
+  }
+}
 
 function attached(t: Transport, via: 'usb' | 'wifi') {
   transport = t
@@ -125,6 +175,7 @@ function attached(t: Transport, via: 'usb' | 'wifi') {
     useHw.setState({ towers: Object.fromEntries(reports) })
     const rig = activeRig()
     useStore.getState().setLive(rig.towers.map((_, i) => freshReport(i, now)?.h ?? null))
+    checkAlarm(now)
   }, 100)
 }
 
@@ -135,7 +186,7 @@ function detached(error: string | null) {
   unsubscribe = null
   transport = null
   reports.clear()
-  useHw.setState({ status: 'off', via: null, error, hub: null, towers: {} })
+  useHw.setState({ status: 'off', via: null, error, hub: null, towers: {}, alarm: null })
 }
 
 export async function disconnect() {
@@ -152,6 +203,7 @@ export const hasWebSerial = () => typeof navigator !== 'undefined' && 'serial' i
 
 /** Pick the hub's USB port (Chrome / Edge on a computer or Android). */
 export async function connectUsb() {
+  armAlarm()
   if (!hasWebSerial()) {
     useHw.setState({ error: 'This browser has no Web Serial. Use Chrome or Edge on a computer or Android, or the Wi-Fi hub.' })
     return
@@ -198,6 +250,7 @@ export async function connectUsb() {
 
 /** Connect to a Wi-Fi hub. Browsers only allow ws:// from a page served over http (npm run dev). */
 export async function connectWifi(url: string) {
+  armAlarm()
   await disconnect()
   useHw.setState({ status: 'connecting', error: null, wsUrl: url })
   let ws: WebSocket

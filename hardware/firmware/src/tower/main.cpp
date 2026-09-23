@@ -11,15 +11,33 @@
 //     the next STOP (let go of GO and press again to retry).
 //   - No sensor, no motion.
 //
+// Build options (platformio.ini envs):
+//   SENSOR_SEN0366  DFRobot SEN0366 red-dot laser on UART (50 m outdoors, +-1 mm) instead of the
+//                   VL53L1X: the full-size laser.
+//   MONITOR_ONLY    no motor outputs at all. The tower only measures and reports; RUN / GOTO / STOP
+//                   are ignored and the motor pins are never configured. For real roofs, where the
+//                   hoists stay on their own rated controls.
+//
 // Setup over this board's own USB serial at 115200 (type "help").
 
 #include <Arduino.h>
 #include <Preferences.h>
-#include <VL53L1X.h>
-#include <Wire.h>
 
 #include "radio.h"
 #include "wire_format.h"
+
+#ifdef SENSOR_SEN0366
+#include "sen0366.h"
+#else
+#include <VL53L1X.h>
+#include <Wire.h>
+#endif
+
+#ifdef MONITOR_ONLY
+constexpr bool MONITOR = true;
+#else
+constexpr bool MONITOR = false;
+#endif
 
 #ifndef FW_VERSION
 #define FW_VERSION "0.1.0"
@@ -34,6 +52,8 @@ constexpr int PIN_MOTOR_B1 = 5;  // DRV8833 BIN1 / BIN2: second motor on a two-m
 constexpr int PIN_MOTOR_B2 = 10;
 constexpr int PIN_TOP_LIMIT = 1;  // optional overtravel switch to GND, normally open
 constexpr int PIN_LED = 8;        // on-board LED, active low
+constexpr int PIN_LASER_RX = 20;  // SEN0366 TX -> here
+constexpr int PIN_LASER_TX = 21;  // SEN0366 RX <- here
 
 constexpr uint32_t DEADMAN_MS = 400;
 constexpr uint32_t STALL_MS = 1500;
@@ -41,14 +61,18 @@ constexpr float STALL_MIN_TRAVEL_IN = 0.04f;  // ~1 mm
 constexpr float GOTO_TOLERANCE_IN = 0.03f;
 constexpr float GOTO_SLOW_IN = 0.5f;  // start slowing this far from the target
 constexpr uint32_t GOTO_TIMEOUT_MS = 30000;
+#ifdef SENSOR_SEN0366
+constexpr uint32_t SENSOR_TIMEOUT_MS = 1500;  // it reports a few times a second, slower in poor light
+#else
 constexpr uint32_t SENSOR_TIMEOUT_MS = 300;
+#endif
 constexpr uint32_t HUB_LOST_MS = 3000;
 constexpr uint32_t HOP_MS = 250;
 
 struct Settings {
   uint8_t tower = 0;  // 0 = not assigned yet: listens, never moves
   uint8_t net = 1;
-  int16_t zeroMm = 0;
+  int32_t zeroMm = 0;
   bool invertMotor = false;
   bool reversed = false;  // laser at the top of the leg looking down at the sleeve: distance shrinks as the roof rises
   uint8_t roi = 8;        // laser field of view, SPADs square: 16 = 27 deg, 8 ~ 20 deg, 4 = 15 deg (narrower = fewer leg echoes, noisier)
@@ -60,15 +84,20 @@ struct Settings {
 } cfg;
 
 Preferences prefs;
+#ifdef SENSOR_SEN0366
+sen0366::Parser laser;
+uint32_t lastLaserByteMs = 0;
+#else
 VL53L1X sensor;
+#endif
 bool sensorOk = false;
 
 // Latest filtered reading.
 float heightIn = 0;
-uint16_t rawMm = 0;
+uint32_t rawMm = 0;
 uint8_t rangeStatus = 255;
 uint32_t lastGoodReadMs = 0;
-uint16_t window[3] = {0, 0, 0};
+uint32_t window[3] = {0, 0, 0};
 uint8_t windowFill = 0;
 
 enum class Mode { Idle, Run, Goto };
@@ -97,7 +126,7 @@ void loadSettings() {
   prefs.begin("tower", true);
   cfg.tower = prefs.getUChar("tower", cfg.tower);
   cfg.net = prefs.getUChar("net", cfg.net);
-  cfg.zeroMm = prefs.getShort("zero", cfg.zeroMm);
+  cfg.zeroMm = prefs.isKey("zeromm") ? prefs.getInt("zeromm", cfg.zeroMm) : prefs.getShort("zero", cfg.zeroMm);
   cfg.invertMotor = prefs.getBool("invert", cfg.invertMotor);
   cfg.reversed = prefs.getBool("reversed", cfg.reversed);
   cfg.roi = prefs.getUChar("roi", cfg.roi);
@@ -113,7 +142,7 @@ void saveSettings() {
   prefs.begin("tower", false);
   prefs.putUChar("tower", cfg.tower);
   prefs.putUChar("net", cfg.net);
-  prefs.putShort("zero", cfg.zeroMm);
+  prefs.putInt("zeromm", cfg.zeroMm);
   prefs.putBool("invert", cfg.invertMotor);
   prefs.putBool("reversed", cfg.reversed);
   prefs.putUChar("roi", cfg.roi);
@@ -143,6 +172,10 @@ void driveBridge(int in1, int in2, int8_t dir, uint8_t duty) {
 }
 
 void drive(int8_t dir, uint8_t dutyPct) {
+  if (MONITOR) {
+    motorDir = 0;  // no motor outputs in this build: never touch the pins
+    return;
+  }
   if (dir != motorDir) {
     // Direction change or start: restart the stall window.
     stallRefIn = heightIn;
@@ -162,7 +195,51 @@ void halt() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sensor: VL53L1X, 50 ms budget, median of the last three good readings.
+// Sensor: median of the last three good readings, zeroed.
+
+uint32_t median3(uint32_t a, uint32_t b, uint32_t c) {
+  return max(min(a, b), min(max(a, b), c));
+}
+
+void acceptReading(uint32_t mm) {
+  rawMm = mm;
+  window[0] = window[1];
+  window[1] = window[2];
+  window[2] = mm;
+  if (windowFill < 3) windowFill++;
+  uint32_t filtered = windowFill < 3 ? mm : median3(window[0], window[1], window[2]);
+  int32_t travel = cfg.reversed ? cfg.zeroMm - (int32_t)filtered : (int32_t)filtered - cfg.zeroMm;
+  heightIn = travel / 25.4f;
+  lastGoodReadMs = millis();
+}
+
+#ifdef SENSOR_SEN0366
+
+void startLaser() {
+  Serial1.write(sen0366::CONTINUOUS, sizeof(sen0366::CONTINUOUS));
+  lastLaserByteMs = millis();
+}
+
+void beginSensor() {
+  Serial1.begin(9600, SERIAL_8N1, PIN_LASER_RX, PIN_LASER_TX);
+  delay(300);  // let the laser boot
+  startLaser();
+  sensorOk = true;  // proven by frames arriving: sensorFresh() goes false if they stop
+}
+
+void readSensor() {
+  sen0366::Reading r;
+  while (Serial1.available()) {
+    lastLaserByteMs = millis();
+    if (!laser.feed(Serial1.read(), r)) continue;
+    rangeStatus = r.ok ? 0 : 1;  // 1 = ERR: no return (out of range, bad target, sun)
+    if (r.ok) acceptReading(r.mm);
+  }
+  // Laser power-cycled or never heard the command: ask again.
+  if (millis() - lastLaserByteMs > 2000) startLaser();
+}
+
+#else
 
 void beginSensor() {
   Wire.begin(PIN_SDA, PIN_SCL);
@@ -176,32 +253,21 @@ void beginSensor() {
   sensor.startContinuous(50);
 }
 
-uint16_t median3(uint16_t a, uint16_t b, uint16_t c) {
-  return max(min(a, b), min(max(a, b), c));
-}
-
 void readSensor() {
   if (!sensorOk || !sensor.dataReady()) return;
   uint16_t mm = sensor.read(false);
   rangeStatus = sensor.ranging_data.range_status;
-  if (rangeStatus != VL53L1X::RangeValid) return;
-  rawMm = mm;
-  window[0] = window[1];
-  window[1] = window[2];
-  window[2] = mm;
-  if (windowFill < 3) windowFill++;
-  uint16_t filtered = windowFill < 3 ? mm : median3(window[0], window[1], window[2]);
-  int32_t travel = cfg.reversed ? (int32_t)cfg.zeroMm - filtered : (int32_t)filtered - cfg.zeroMm;
-  heightIn = travel / 25.4f;
-  lastGoodReadMs = millis();
+  if (rangeStatus == VL53L1X::RangeValid) acceptReading(mm);
 }
+
+#endif
 
 bool sensorFresh() { return sensorOk && lastGoodReadMs && millis() - lastGoodReadMs < SENSOR_TIMEOUT_MS; }
 
 void zeroHere() {
   if (!sensorFresh()) return;
-  uint16_t filtered = windowFill < 3 ? rawMm : median3(window[0], window[1], window[2]);
-  cfg.zeroMm = filtered;
+  uint32_t filtered = windowFill < 3 ? rawMm : median3(window[0], window[1], window[2]);
+  cfg.zeroMm = (int32_t)filtered;
   heightIn = 0;
   saveSettings();
 }
@@ -220,6 +286,7 @@ bool allowed(int8_t dir) {
 /** Runs every loop: decide what the motor does and what state we report. */
 uint8_t control() {
   uint32_t now = millis();
+  if (MONITOR) return sensorFresh() ? wire::IDLE : wire::NO_SENSOR;
   if (cfg.tower == 0) {
     halt();
     return wire::IDLE;
@@ -284,6 +351,8 @@ void onPacket(const uint8_t *data, int len) {
   const wire::Header *h = reinterpret_cast<const wire::Header *>(data);
   if (h->type == wire::TELEMETRY) return;  // another tower
   lastHubMs = millis();
+  // A monitor tower has nothing to run: it only listens for zero, config and the hub's channel.
+  if (MONITOR && (h->type == wire::RUN || h->type == wire::STOP || h->type == wire::GOTO)) return;
   switch (h->type) {
     case wire::RUN: {
       if (len < (int)sizeof(wire::Run) || cfg.tower == 0 || cfg.tower > wire::MAX_TOWERS) return;
@@ -352,6 +421,7 @@ void sendTelemetry(uint8_t state) {
   t.heightIn = heightIn;
   t.rawMm = rawMm;
   t.maxIn = cfg.maxIn;
+  t.flags = MONITOR ? wire::FLAG_MONITOR : 0;
   radio::send(t);
 }
 
@@ -370,8 +440,18 @@ void followHub() {
 void printInfo() {
   Serial.printf("selfriser tower fw %s\n", FW_VERSION);
   Serial.printf("  tower %u  net %u  channel %u  mac %s\n", cfg.tower, cfg.net, radio::channel(), WiFi.macAddress().c_str());
-  Serial.printf("  laser %s  raw %u mm  status %u  height %.3f in  zero %d mm  %s  roi %u\n", sensorOk ? "ok" : "MISSING", rawMm,
-                rangeStatus, heightIn, cfg.zeroMm, cfg.reversed ? "reversed" : "normal", cfg.roi);
+#ifdef SENSOR_SEN0366
+  const char *laserName = "SEN0366";
+#else
+  const char *laserName = "VL53L1X";
+#endif
+  Serial.printf("  laser %s %s  raw %lu mm  status %u  height %.3f in  zero %ld mm  %s  roi %u\n", laserName,
+                sensorFresh() ? "reading" : "NOT READING", (unsigned long)rawMm, rangeStatus, heightIn, (long)cfg.zeroMm,
+                cfg.reversed ? "reversed" : "normal", cfg.roi);
+  if (MONITOR) {
+    Serial.println("  MONITOR ONLY: no motor outputs, measures and reports");
+    return;
+  }
   Serial.printf("  motors %u  invert %s  duty %u%%  min duty %u%%  max %.2f in  top switch %s\n", cfg.motors,
                 cfg.invertMotor ? "yes" : "no", cfg.dutyPct, cfg.minDutyPct, cfg.maxIn, topLimitHit() ? "HIT" : "open");
 }
@@ -399,13 +479,18 @@ void console() {
     else if (cmd == "reverse") cfg.reversed = !cfg.reversed;
     else if (cmd == "roi") {
       cfg.roi = constrain(arg.toInt(), 4, 16);
+#ifndef SENSOR_SEN0366
       if (sensorOk) sensor.setROISize(cfg.roi, cfg.roi);
+#endif
     }
     else if (cmd == "motors") cfg.motors = constrain(arg.toInt(), 1, 2);
     else if (cmd == "duty") cfg.dutyPct = constrain(arg.toInt(), 10, 100);
     else if (cmd == "minduty") cfg.minDutyPct = constrain(arg.toInt(), 10, 100);
     else if (cmd == "max") cfg.maxIn = max(0.5f, arg.toFloat());
-    else if (cmd == "up" || cmd == "down") {
+    else if ((cmd == "up" || cmd == "down") && MONITOR) {
+      Serial.println("monitor-only build: there is no motor to jog");
+      continue;
+    } else if (cmd == "up" || cmd == "down") {
       // Bench jog: half a second, same limits as the hub path.
       stalled = false;
       mode = Mode::Run;
@@ -434,9 +519,11 @@ void setup() {
   Serial.begin(115200);
   pinMode(PIN_LED, OUTPUT);
   pinMode(PIN_TOP_LIMIT, INPUT_PULLUP);
-  for (int p : {PIN_MOTOR_A1, PIN_MOTOR_A2, PIN_MOTOR_B1, PIN_MOTOR_B2}) pinMode(p, OUTPUT);
   loadSettings();
-  halt();
+  if (!MONITOR) {
+    for (int p : {PIN_MOTOR_A1, PIN_MOTOR_A2, PIN_MOTOR_B1, PIN_MOTOR_B2}) pinMode(p, OUTPUT);
+    halt();
+  }
 
   beginSensor();
 

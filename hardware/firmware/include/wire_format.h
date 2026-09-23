@@ -6,7 +6,7 @@
 namespace wire {
 
 constexpr uint8_t MAGIC = 'S';
-constexpr uint8_t VERSION = 1;
+constexpr uint8_t VERSION = 2;  // 2: telemetry carries 32-bit mm and flags
 constexpr int MAX_TOWERS = 16;
 
 enum Type : uint8_t {
@@ -74,9 +74,12 @@ struct __attribute__((packed)) Telemetry {
   int8_t dir;           // what the motor is doing right now
   uint8_t rangeStatus;  // VL53L1X range status of the last reading (0 = good)
   float heightIn;       // filtered, zeroed
-  uint16_t rawMm;       // last raw distance
+  uint32_t rawMm;       // last raw distance
   float maxIn;
+  uint8_t flags;        // FLAG_*
 };
+
+constexpr uint8_t FLAG_MONITOR = 1;  // built MONITOR_ONLY: measures, never drives a motor
 
 inline Header header(uint8_t net, Type type, uint8_t seq = 0) { return Header{MAGIC, VERSION, net, type, seq}; }
 

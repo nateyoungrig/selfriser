@@ -1,7 +1,7 @@
 import { corrections, type LevelTarget } from '../lib/level'
 import { readouts } from '../lib/sim'
 import { formatDeltaCompact } from '../lib/units'
-import { hwLive, useHw } from '../hw/link'
+import { hwLive, useHw, useMonitorMode } from '../hw/link'
 import { sendGoto } from '../hold'
 import { useStore } from '../store'
 import { STATUS_COLOR } from './colors'
@@ -14,7 +14,7 @@ export function LevelPanel() {
   const { rig, model, heightsIn, report } = useLive()
   const target = useStore((s) => s.ui.levelTarget)
   const { setUi, applyCorrection, openSheet, liveRunStart } = useStore.getState()
-  const linked = useHw((s) => s.status === 'live')
+  const linked = useHw((s) => s.status === 'live') && !useMonitorMode()
   const fix = corrections(heightsIn, target)
   const up = readouts(model, heightsIn, 1), down = readouts(model, heightsIn, -1)
   const label = (id: string) => rig.towers.find((t) => t.id === id)?.label ?? id
