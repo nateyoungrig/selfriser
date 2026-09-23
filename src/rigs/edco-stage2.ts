@@ -2,22 +2,26 @@ import type { Rig, RoofMember, Tower } from './types'
 import { gridAdjacency } from './helpers'
 
 // EDC Orlando Stage 2 - Stage FX self-rising roof, from "EDCO Stage 2 v9.pdf".
-// Geometry is off the drawings; anything marked ASSUMED is a starting guess to be
-// corrected in Settings once real numbers are known.
+// Geometry is off the drawings (Sht 3 Roof Structure plan / front / side, checked 9/22/26);
+// anything marked ASSUMED is a starting guess to be corrected in Settings once real numbers are known.
 
 const ft = (f: number, inches = 0) => f + inches / 12
 
-// Sht 5 (Winch Layout): tower/winch lines along the 258'-9" grid, stage right -> stage left.
-const TOWER_X = [ft(25, 5), ft(60, 10), ft(111, 8), ft(147, 1), ft(197, 11), ft(233, 4)]
-// Sht 5: all ten cross-truss lines (the 50'-10" bays have a mid truss with no tower).
-const CROSS_X = [0, ft(25, 5), ft(60, 10), ft(86, 3), ft(111, 8), ft(147, 1), ft(172, 6), ft(197, 11), ft(233, 4), ft(258, 9)]
-// Sht 4 (Ballast): upstage to downstage tower rows are 50'-10" apart.
+// Sht 3 plan view, stage right -> stage left. The roof truss runs 264'-2" end to end:
+//   5'-5" sleeve | 20' | 5'-5" sleeve | 10' | 20' | 5'-5" sleeve | 20' | 5'-5" sleeve | 20' | 5'-5" sleeve | 10' | 20' |
+//   5'-5" sleeve | 20' | 5'-5" sleeve | 20' | 25'-5" | 10' | 5'-5" sleeve | 20' | 5'-5" sleeve
+// Winch towers sit in six of the nine sleeve bays; x here is the sleeve (tower) center line.
+const ROOF_X0 = 0
+const ROOF_X1 = ft(264, 2)
+const TOWER_X = [ft(28, 1.5), ft(63, 6.5), ft(114, 4.5), ft(149, 9.5), ft(200, 7.5), ft(236, 0.5)]
+// Every cross-truss line: the two end sleeves, the six tower sleeves and the two mid-bay sleeves (no winch).
+const CROSS_X = [ft(2, 8.5), ...TOWER_X.slice(0, 2), ft(88, 11.5), ...TOWER_X.slice(2, 4), ft(175, 2.5), ...TOWER_X.slice(4), ft(261, 5.5)]
+// Sht 3 plan, upstage -> downstage, 80'-10" deep: 5' truss | 5'-5" sleeve | 20' | 20' | 5'-5" sleeve | 5' | 10' | 10'.
+// Tower rows are 45'-5" apart center to center (the 50'-10" on the ballast sheet is the base frame outside).
 const US_Y = 0
-const DS_Y = ft(50, 10)
-// Sht 3 side view: 5' upstage overhang, 25' downstage cantilever (5' + 10' + 10').
-const ROOF_Y0 = -5
-const ROOF_Y1 = DS_Y + 25
-const GRID_X1 = ft(258, 9)
+const DS_Y = ft(45, 5)
+const ROOF_Y0 = -ft(7, 8.5)
+const ROOF_Y1 = DS_Y + ft(27, 8.5)
 
 // Winches are numbered the way the crew calls them: 1-6 downstage, 7-12 upstage, SR -> SL.
 // Ids stay US/DS so Settings and saved sessions keep their keys.
@@ -28,20 +32,22 @@ const towers: Tower[] = [
 
 function tower(id: string, label: string, x: number, y: number): Tower {
   // ASSUMED: distro sits upstage center; feeder follows the truss out to each winch.
-  const feederFt = Math.round(75 + Math.abs(x - GRID_X1 / 2) + (y - US_Y))
+  const feederFt = Math.round(75 + Math.abs(x - ROOF_X1 / 2) + (y - US_Y))
   return { id, label, x, y, feederFt, ropeOnDrumAtZeroFt: 15 }
 }
 
 const members: RoofMember[] = [
-  { id: 'main-us', kind: 'main', a: [0, US_Y], b: [GRID_X1, US_Y] },
-  { id: 'main-ds', kind: 'main', a: [0, DS_Y], b: [GRID_X1, DS_Y] },
+  { id: 'main-us', kind: 'main', a: [ROOF_X0, US_Y], b: [ROOF_X1, US_Y] },
+  { id: 'main-ds', kind: 'main', a: [ROOF_X0, DS_Y], b: [ROOF_X1, DS_Y] },
   ...CROSS_X.map((x, i): RoofMember => ({ id: `cross-${i + 1}`, kind: 'cross', a: [x, ROOF_Y0], b: [x, ROOF_Y1] })),
 ]
 
 export const edcoStage2: Rig = {
   id: 'edco-stage2',
   name: 'EDC Orlando - Stage 2',
+  short: 'EDCO',
   source: 'EDCO Stage 2 v9.pdf (Stage FX, 9/10/26)',
+  lift: 'winch',
   towers,
   adjacency: gridAdjacency(towers),
   members,
@@ -55,15 +61,16 @@ export const edcoStage2: Rig = {
   ],
   pointLoads: [
     // ASSUMED: steel beam truss cantilevers + PA at the offstage downstage corners.
-    { id: 'pa-sr', label: 'SR cantilever / PA', x: 0, y: ROOF_Y1, lbs: 4000 },
-    { id: 'pa-sl', label: 'SL cantilever / PA', x: GRID_X1, y: ROOF_Y1, lbs: 4000 },
+    { id: 'pa-sr', label: 'SR cantilever / PA', x: ROOF_X0, y: ROOF_Y1, lbs: 4000 },
+    { id: 'pa-sl', label: 'SL cantilever / PA', x: ROOF_X1, y: ROOF_Y1, lbs: 4000 },
   ],
   // Per Nate: towers were quoted at 8-16 kips, but no winch should start above 85% of its rating
   // (4 ton x 2 parts = 16 kips), so the heavy end of the band is held to 13.5 kips (84%).
   loadBandKips: [8, 13.5],
   couplingLbPerIn: 300,
   winch: {
-    // "4 Ton Pulley Winch" (Sht 3 parts list). Line speed, motor and drum numbers ASSUMED.
+    // "4 Ton Pulley Winch" x12 (Sht 3 parts list). Line speed, motor and drum numbers ASSUMED.
+    kind: 'winch',
     lineFpmNoLoad: 18,
     partsOfLine: 2,
     ratedLinePullLb: 8000,
@@ -76,9 +83,10 @@ export const edcoStage2: Rig = {
     ropeDiaIn: 0.625,
   },
   power: { supplyVolts: 480, feederOhmsPerKft: 1.24 },
-  // Per Nate: 80' towers. Max trim leaves headroom for the head block and sleeve block.
-  towerHeightFt: 80,
-  maxTrimFt: 66,
+  // Sht 3 front view: 2' base + 3 x 19' + 9'-6" + 4'-9" + 1'-8" = 75'-0" over all. (Nate had said 80'.)
+  // The roof's 30" truss bottoms out 68'-6" up at full height: 2' + 57' + 9'-6".
+  towerHeightFt: 75,
+  maxTrimFt: 68.5,
   bumpIn: 1,
   tolerance: { warnIn: 3, stopIn: 6 },
 }

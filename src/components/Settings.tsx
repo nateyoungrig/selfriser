@@ -4,9 +4,10 @@ import { towerLoads } from '../lib/loads'
 import { useActive, useStore } from '../store'
 import { NumberField } from './NumberField'
 
-const WINCH_FIELDS: [keyof WinchSpec, string, string][] = [
-  ['lineFpmNoLoad', 'Line speed, no load', 'fpm'],
-  ['partsOfLine', 'Parts of line', ''],
+type NumericWinchKey = Exclude<keyof WinchSpec, 'kind'>
+const WINCH_FIELDS: [NumericWinchKey, string, string][] = [
+  ['lineFpmNoLoad', 'Line / chain speed, no load', 'fpm'],
+  ['partsOfLine', 'Parts of line (default per tower)', ''],
   ['ratedLinePullLb', 'Rated line pull', 'lb'],
   ['ratedSlip', 'Motor slip at rated load', '0-1'],
   ['mechEfficiency', 'Gear + sheave efficiency', '0-1'],
@@ -16,6 +17,8 @@ const WINCH_FIELDS: [keyof WinchSpec, string, string][] = [
   ['drumWidthIn', 'Drum width', 'in'],
   ['ropeDiaIn', 'Rope diameter', 'in'],
 ]
+const DRUM_FIELDS: NumericWinchKey[] = ['drumDiaIn', 'drumWidthIn', 'ropeDiaIn']
+const PRECISION: [number, string][] = [[1, 'NEAREST INCH'], [2, '½"'], [4, '¼"'], [8, '⅛"']]
 const POWER_FIELDS: [keyof PowerSpec, string, string][] = [
   ['supplyVolts', 'Volts at the distro', 'V'],
   ['feederOhmsPerKft', 'Feeder resistance (#10=1.24, #8=0.78, #6=0.49)', 'Ω/kft'],
@@ -24,7 +27,8 @@ const POWER_FIELDS: [keyof PowerSpec, string, string][] = [
 export function Settings() {
   const { rig, settings } = useActive()
   const rigId = useStore((s) => s.rigId)
-  const { patchSettings: patch, resetSettings, setRig } = useStore.getState()
+  const ui = useStore((s) => s.ui)
+  const { patchSettings: patch, resetSettings, setRig, setUi } = useStore.getState()
   const base = getRig(rigId)
   const loads = settings.loads ?? {}
   const band = loads.loadBandKips === undefined ? base.loadBandKips : loads.loadBandKips
@@ -40,17 +44,23 @@ export function Settings() {
       )}
       <p className="hint">{base.name} - from {base.source}. Highlighted fields differ from the rig file.</p>
 
+      <h3>Display precision</h3>
+      <p className="hint">Heights and deviations on screen round to this. Entry always keeps what you typed.</p>
+      <div className="seg">
+        {PRECISION.map(([d, label]) => <button key={d} className={ui.denom === d ? 'on' : ''} onClick={() => setUi({ denom: d })}>{label}</button>)}
+      </div>
+
       <h3>Out-of-level tolerance (adjacent towers)</h3>
       <div className="fields">
         <NumberField label="Watch (yellow) at" unit="in" value={rig.tolerance.warnIn} base={base.tolerance.warnIn} onChange={(v) => patch({ tolerance: { ...rig.tolerance, warnIn: v } })} />
         <NumberField label="Stop (red) at" unit="in" value={rig.tolerance.stopIn} base={base.tolerance.stopIn} onChange={(v) => patch({ tolerance: { ...rig.tolerance, stopIn: v } })} />
         <NumberField label="Max trim" unit="ft" value={rig.maxTrimFt} base={base.maxTrimFt} onChange={(v) => patch({ maxTrimFt: v })} />
-        <NumberField label="One bump (tap on a winch switch)" unit="in" value={rig.bumpIn} base={base.bumpIn} onChange={(v) => patch({ bumpIn: v })} />
+        <NumberField label={`One bump (tap on a ${rig.lift} switch)`} unit="in" value={rig.bumpIn} base={base.bumpIn} onChange={(v) => patch({ bumpIn: v })} />
       </div>
 
-      <h3>Winches</h3>
+      <h3>{rig.lift === 'motor' ? 'Chain motors' : 'Winches'}</h3>
       <div className="fields">
-        {WINCH_FIELDS.map(([key, label, unit]) => (
+        {WINCH_FIELDS.filter(([key]) => rig.winch.kind === 'winch' || !DRUM_FIELDS.includes(key)).map(([key, label, unit]) => (
           <NumberField key={key} label={label} unit={unit} value={rig.winch[key]} base={base.winch[key]} onChange={(v) => patch({ winch: { [key]: v } })} />
         ))}
       </div>
@@ -66,14 +76,15 @@ export function Settings() {
       <p className="hint">Load override wins over the estimate - use it when you have engineering reactions or load-cell readings. Leave at 0 to use the estimate.</p>
       <div className="scroll-x">
         <table className="tower-table">
-          <thead><tr><th>Tower</th><th>Label</th><th>Feeder ft</th><th>Rope on drum at deck, ft</th><th>Estimate</th><th>Override kips</th></tr></thead>
+          <thead><tr><th>Tower</th><th>Label</th><th>Feeder ft</th><th>Parts of line</th>{rig.winch.kind === 'winch' && <th>Rope on drum at deck, ft</th>}<th>Estimate</th><th>Override kips</th></tr></thead>
           <tbody>
             {rig.towers.map((t, i) => (
               <tr key={t.id}>
                 <td><b>{t.id}</b></td>
                 <td><input className="text" value={t.label} onChange={(e) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], label: e.target.value || base.towers[i].label } } })} /></td>
                 <td><NumberField value={t.feederFt} base={base.towers[i].feederFt} onChange={(v) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], feederFt: v } } })} /></td>
-                <td><NumberField value={t.ropeOnDrumAtZeroFt} base={base.towers[i].ropeOnDrumAtZeroFt} onChange={(v) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], ropeOnDrumAtZeroFt: v } } })} /></td>
+                <td><NumberField value={t.partsOfLine ?? rig.winch.partsOfLine} base={base.towers[i].partsOfLine ?? base.winch.partsOfLine} onChange={(v) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], partsOfLine: v } } })} /></td>
+                {rig.winch.kind === 'winch' && <td><NumberField value={t.ropeOnDrumAtZeroFt} base={base.towers[i].ropeOnDrumAtZeroFt} onChange={(v) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], ropeOnDrumAtZeroFt: v } } })} /></td>}
                 <td className="dim">{(report.estimatedLb[i] / 1000).toFixed(1)}k → {(report.towerLb[i] / 1000).toFixed(1)}k</td>
                 <td>
                   <NumberField value={(loads.towerLb?.[t.id] ?? 0) / 1000} base={0} onChange={(v) => {

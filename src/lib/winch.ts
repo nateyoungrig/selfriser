@@ -9,6 +9,8 @@ export interface WinchState {
   heightIn: number
   feederFt: number
   ropeOnDrumAtZeroFt: number
+  /** Parts of line at this tower. */
+  partsOfLine: number
   /** Learned from field measurements; 1 = behaves like the model. */
   calibration: number
 }
@@ -48,7 +50,7 @@ export function drumLayer(spec: WinchSpec, ropeOnDrumFt: number): { layer: numbe
  *  - Rope stacking onto the drum raises line speed a step per layer.
  */
 export function winchSpeed(spec: WinchSpec, power: PowerSpec, s: WinchState, dir: Direction): WinchReadout {
-  const linePullLb = s.towerLoadLb / spec.partsOfLine
+  const linePullLb = s.towerLoadLb / s.partsOfLine
   const loadFraction = linePullLb / spec.ratedLinePullLb
   // Rated slip is quoted hoisting rated load, friction included.
   const torqueFraction = dir === 1 ? loadFraction : loadFraction * spec.mechEfficiency ** 2
@@ -62,9 +64,10 @@ export function winchSpeed(spec: WinchSpec, power: PowerSpec, s: WinchState, dir
   }
 
   const slip = Math.min(0.5, spec.ratedSlip * torqueFraction * (spec.ratedVolts / motorVolts) ** 2)
-  const ropeOnDrumFt = s.ropeOnDrumAtZeroFt + (spec.partsOfLine * s.heightIn) / 12
-  const { layer, factor } = drumLayer(spec, ropeOnDrumFt)
+  // A chain hoist has no drum: its chain speed never steps.
+  const ropeOnDrumFt = s.ropeOnDrumAtZeroFt + (s.partsOfLine * s.heightIn) / 12
+  const { layer, factor } = spec.kind === 'hoist' ? { layer: 1, factor: 1 } : drumLayer(spec, ropeOnDrumFt)
 
   const lineFpm = spec.lineFpmNoLoad * (1 - dir * slip) * factor * s.calibration
-  return { roofFpm: lineFpm / spec.partsOfLine, linePullLb, loadFraction, motorVolts, slip, drumLayer: layer, layerFactor: factor }
+  return { roofFpm: lineFpm / s.partsOfLine, linePullLb, loadFraction, motorVolts, slip, drumLayer: layer, layerFactor: factor }
 }

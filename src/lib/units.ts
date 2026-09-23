@@ -1,5 +1,14 @@
 // Feet-inch parsing and formatting. Everything internal is inches.
 
+/**
+ * Display precision: lengths round to 1/displayDenom inch unless a caller asks otherwise.
+ * 1 = nearest inch (the default; Settings offers finer), 8 = eighths.
+ */
+export let displayDenom = 1
+export function setDisplayDenom(denom: number) {
+  displayDenom = denom
+}
+
 const UNICODE_FRACTIONS: Record<string, string> = {
   '¼': ' 1/4', '½': ' 1/2', '¾': ' 3/4',
   '⅛': ' 1/8', '⅜': ' 3/8', '⅝': ' 5/8', '⅞': ' 7/8',
@@ -77,7 +86,7 @@ function splitFraction(value: number, denom: number): { whole: number; num: numb
 }
 
 /** 280.5 -> 23'-4 1/2" */
-export function formatLength(inches: number, denom = 8): string {
+export function formatLength(inches: number, denom = displayDenom): string {
   const sign = inches < 0 ? '-' : ''
   const { whole, num, den } = splitFraction(Math.abs(inches), denom)
   const feet = Math.floor(whole / 12)
@@ -87,7 +96,7 @@ export function formatLength(inches: number, denom = 8): string {
 }
 
 /** Signed inches for deviations: 2.25 -> +2 1/4" */
-export function formatDelta(inches: number, denom = 8): string {
+export function formatDelta(inches: number, denom = displayDenom): string {
   const { whole, num, den } = splitFraction(Math.abs(inches), denom)
   if (whole === 0 && num === 0) return '0"'
   const sign = inches < 0 ? '-' : '+'
@@ -98,10 +107,10 @@ export function formatDelta(inches: number, denom = 8): string {
 const GLYPHS: Record<string, string> = { '1/8': '⅛', '1/4': '¼', '3/8': '⅜', '1/2': '½', '5/8': '⅝', '3/4': '¾', '7/8': '⅞' }
 
 /** Tight form for small cells: 280.5 -> 23' 4½" */
-export function formatCompact(inches: number, denom = 8): string {
+export function formatCompact(inches: number, denom = displayDenom): string {
   return formatLength(inches, denom).replace("'-", "' ").replace(/ (\d\/\d)"/, (_, f: string) => `${GLYPHS[f] ?? ' ' + f}"`)
 }
 
-export function formatDeltaCompact(inches: number, denom = 8): string {
+export function formatDeltaCompact(inches: number, denom = displayDenom): string {
   return formatDelta(inches, denom).replace(/ ?(\d\/\d)"/, (_, f: string) => `${GLYPHS[f] ?? f}"`)
 }

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { pressLocal, releaseLocal, startRun, stopRun } from '../hold'
 import { formatCompact, formatDeltaCompact } from '../lib/units'
 import type { Direction } from '../lib/winch'
-import { useActive, useStore } from '../store'
+import { liftTag, useActive, useStore } from '../store'
 
 const POS = { 1: '▲', 0: '○', '-1': '▼' } as const
 
@@ -47,15 +47,16 @@ export function Paddle() {
 
   if (selected !== null) {
     const t = rig.towers[selected]
+    const tag = liftTag(rig)
     return (
       <div className="paddle solo">
         <div className="jumps">
-          <span className="jumps-note">W{t.label} switch: {POS[String(switches[selected]) as keyof typeof POS]} &middot; tap = bump {formatDeltaCompact(rig.bumpIn, 4).replace('+', '')}, hold = run</span>
+          <span className="jumps-note">{tag}{t.label} switch: {POS[String(switches[selected]) as keyof typeof POS]} &middot; tap = bump {formatDeltaCompact(rig.bumpIn, 8).replace('+', '')}, hold = run</span>
         </div>
         <div className="paddle-main">
-          <button className={`run down ${running && session.dir === -1 ? 'on' : ''}`} {...localProps(-1)}>▼ W{t.label} DOWN</button>
-          {readout(`W${t.label} ONLY`)}
-          <button className={`run up ${running && session.dir === 1 ? 'on' : ''}`} {...localProps(1)}>▲ W{t.label} UP</button>
+          <button className={`run down ${running && session.dir === -1 ? 'on' : ''}`} {...localProps(-1)}>▼ {tag}{t.label} DOWN</button>
+          {readout(`${tag}${t.label} ONLY`)}
+          <button className={`run up ${running && session.dir === 1 ? 'on' : ''}`} {...localProps(1)}>▲ {tag}{t.label} UP</button>
         </div>
       </div>
     )

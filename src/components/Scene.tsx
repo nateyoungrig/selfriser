@@ -253,7 +253,7 @@ function TowerMarker({ rig, layout, i, shownFt, meanFt, report, ghostFt, selecte
       <Html position={[0, shownFt + (layout.labelBelow[i] ? -7 : 7), 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
         <div className={`tower-tag ${status} ${on ? '' : 'off'}`}>
           <b>{t.label}</b>
-          <span style={{ color: devColor }}>{formatDeltaCompact(dev, 4)}</span>
+          <span style={{ color: devColor }}>{formatDeltaCompact(dev)}</span>
         </div>
       </Html>
     </group>

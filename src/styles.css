@@ -41,6 +41,8 @@ button.on { background: var(--text); color: var(--bg); border-color: var(--text)
 
 header { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 header h1 { font-size: 13px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rigtabs { flex: 1; min-width: 0; }
+.rigtabs button { flex: 1; min-width: 0; padding: 7px 4px; font-size: 10px; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 header nav { display: flex; gap: 4px; }
 .app > * { min-width: 0; }
 header nav button { padding: 6px 8px; font-size: 11px; }
@@ -103,6 +105,8 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 .tower-row + .tower-row { margin-top: 4px; }
 /* Narrow: each stage row wraps to two lines of cards rather than shrinking the cards. */
 @container (max-width: 539px) { .tower-row { grid-template-columns: repeat(var(--cols-narrow), minmax(0, 1fr)); } }
+/* Wide: cards sit in their plan column so a short row (two center towers) lines up under the right ones. */
+@container (min-width: 540px) { .tower-row > .cell { grid-column: var(--col); } }
 .cell {
   position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 8px 8px 8px 16px; min-width: 0;
   border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel-2); text-align: left; overflow: hidden;

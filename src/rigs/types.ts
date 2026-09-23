@@ -3,9 +3,11 @@
 // Heights are always carried in inches everywhere else in the app.
 
 export interface WinchSpec {
-  /** Line speed at synchronous (no-load) motor speed on the first drum layer, ft/min. */
+  /** Rope on a drum (line speed climbs a step per layer) or chain through a hoist (constant). */
+  kind: 'winch' | 'hoist'
+  /** Line (or chain) speed at synchronous (no-load) motor speed on the first drum layer, ft/min. */
   lineFpmNoLoad: number
-  /** Parts of line supporting the roof at each tower (2 for a pulley winch). */
+  /** Parts of line supporting the roof at each tower (2 for a pulley winch or double-reeve block). A tower can override. */
   partsOfLine: number
   /** Rated line pull, lb. */
   ratedLinePullLb: number
@@ -37,6 +39,8 @@ export interface Tower {
   feederFt: number
   /** Rope already on the drum with the roof sitting at height 0, ft. */
   ropeOnDrumAtZeroFt: number
+  /** Parts of line at this tower when it differs from the rig's lifter (single vs double reeve). */
+  partsOfLine?: number
 }
 
 export interface RoofMember {
@@ -67,7 +71,11 @@ export interface PointLoad {
 export interface Rig {
   id: string
   name: string
+  /** Tab label. */
+  short: string
   source: string
+  /** What the crew calls the thing that lifts each tower. */
+  lift: 'winch' | 'motor'
   towers: Tower[]
   /** Tower id pairs whose height differential matters (neighbors that share a truss run). */
   adjacency: [string, string][]

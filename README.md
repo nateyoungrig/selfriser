@@ -3,7 +3,10 @@
 Level tracker and winch sim for self-rising outdoor roof systems. A fancy notepad with one height
 field per tower: type what you pull in the field and see, from any angle, how tweaked the roof is.
 
-First rig: EDC Orlando Stage 2 (Stage FX, 12 towers / 12 four-ton pulley winches).
+Three Stage FX rigs, one tab each: EDC Orlando Stage 2 (12 towers on four-ton pulley winches), Zedd's Dead
+at 200 N Grand (4 towers on 2-ton chain motors through double-reeve blocks) and Niteharts at Snapdragon
+(14 towers on 2-ton chain motors, single-reeve on the wings and double-reeve on the heavy center towers, so
+those move at half speed). Vendor drawings stay out of the repo; dimensions are in each `src/rigs/*.ts`.
 
 ## Using it on a lift
 

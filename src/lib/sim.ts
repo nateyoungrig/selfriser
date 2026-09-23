@@ -20,6 +20,7 @@ export function readouts(model: SimModel, heightsIn: number[], dir: Direction): 
       heightIn: heightsIn[i],
       feederFt: t.feederFt,
       ropeOnDrumAtZeroFt: t.ropeOnDrumAtZeroFt,
+      partsOfLine: t.partsOfLine ?? rig.winch.partsOfLine,
       calibration: model.calibration[i] ?? 1,
     }, dir),
   )

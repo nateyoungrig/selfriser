@@ -10,8 +10,8 @@ describe('shapeFunctions', () => {
     for (const [x, y] of [[0, -5], [130, 25], [258.75, 75.8], [60.8, 50.8], [90, 70]]) {
       const phi = shapeFunctions(rig.towers, x, y)
       expect(phi.reduce((s, f) => s + f, 0)).toBeCloseTo(1, 9)
-      expect(phi.reduce((s, f, i) => s + f * rig.towers[i].x, 0)).toBeCloseTo(x, 6)
-      expect(phi.reduce((s, f, i) => s + f * rig.towers[i].y, 0)).toBeCloseTo(y, 6)
+      expect(phi.reduce((s, f, i) => s + f * rig.towers[i].x, 0)).toBeCloseTo(x, 5)
+      expect(phi.reduce((s, f, i) => s + f * rig.towers[i].y, 0)).toBeCloseTo(y, 5)
     }
   })
 

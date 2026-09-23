@@ -34,7 +34,7 @@ export function LevelPanel() {
             <tr key={t.id}>
               <td><span className="winch-num">{t.label}</span></td>
               <td>{inches > 0 ? '▲ up' : '▼ down'}</td>
-              <td><b>{formatDeltaCompact(Math.abs(inches), 8).replace('+', '')}</b></td>
+              <td><b>{formatDeltaCompact(Math.abs(inches)).replace('+', '')}</b></td>
               <td className="dim">≈ {seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)} s on the button</td>
             </tr>
           ))}
@@ -49,7 +49,7 @@ export function LevelPanel() {
           {[...report.pairs].sort((a, b) => Math.abs(b.diffIn) - Math.abs(a.diffIn)).map((p) => (
             <tr key={`${p.a}-${p.b}`}>
               <td><i className="dot" style={{ background: STATUS_COLOR[p.status] }} /> <b>{label(p.a)} - {label(p.b)}</b></td>
-              <td>{formatDeltaCompact(Math.abs(p.diffIn), 8).replace('+', '')}</td>
+              <td>{formatDeltaCompact(Math.abs(p.diffIn)).replace('+', '')}</td>
               <td className="dim">{Math.abs(p.diffIn) < 0.0625 ? 'even' : `${label(p.diffIn > 0 ? p.b : p.a)} high`}</td>
               <td className="dim">{Math.round(p.spanFt)}' apart</td>
             </tr>

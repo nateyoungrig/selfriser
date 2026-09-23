@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { formatCompact, parseLength } from '../lib/units'
-import { useStore } from '../store'
+import { liftTag, useStore } from '../store'
 import { useLive } from './useLive'
 
 // Tape-measure fractions to the eighth; the parser reads a glyph glued to a number ("3½").
@@ -54,7 +54,7 @@ export function Keypad() {
   return (
     <div className="pad">
       <div className="pad-head">
-        <span className="winch-num">W{rig.towers[i].label}</span>
+        <span className="winch-num">{liftTag(rig)}{rig.towers[i].label}</span>
         <small>{text ? '' : measured ? 'measured · type to change' : session.runSeconds > 0 ? 'sim estimate · type what the tape says' : "e.g. 23'4½"}</small>
         <b className={bad ? 'bad' : ''}>{bad ? 'not a length' : text ? `= ${formatCompact(parsed!, 8)}` : formatCompact(heightsIn[i], 8)}</b>
       </div>
@@ -67,7 +67,7 @@ export function Keypad() {
       </div>
       <div className="pad-foot">
         <button onClick={() => { setEntry(i, null); setEntryText('') }} disabled={!measured}>CLEAR</button>
-        <button disabled={bad} title="Every winch gets this height" onClick={() => { setAll(heightsIn[i]); setEntryText('') }}>SET ALL {n}</button>
+        <button disabled={bad} title={`Every ${rig.lift} gets this height`} onClick={() => { setAll(heightsIn[i]); setEntryText('') }}>SET ALL {n}</button>
         <button onClick={() => select(null)}>DONE</button>
       </div>
     </div>

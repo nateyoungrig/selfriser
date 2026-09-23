@@ -56,23 +56,24 @@ export function TowerGrid() {
               <div
                 key={t.id} role="button" tabIndex={0}
                 className={`cell ${report.towerStatus[i]} ${selected === i ? 'selected' : ''} ${estimated ? 'estimated' : ''} ${switches[i] === 0 ? 'off' : ''}`}
+                style={{ '--col': cols[i] + 1 } as React.CSSProperties}
                 onClick={() => select(selected === i ? null : i)}
               >
                 <span className="devbar"><i style={{ height: `${fill}%`, [dev >= 0 ? 'bottom' : 'top']: '50%', background: devColor }} /></span>
                 <div className="cell-head">
                   <span className="winch-num">{t.label}</span>
-                  <span className="cell-dev" style={{ color: devColor }}>{formatDeltaCompact(dev, 8)}</span>
+                  <span className="cell-dev" style={{ color: devColor }}>{formatDeltaCompact(dev)}</span>
                 </div>
                 {/* The height is the field: picked, it shows what is being typed with a caret. */}
                 <span
                   className={`cell-height ${selected === i ? 'editing' : ''} ${estimated && !(selected === i && entryText) ? 'est' : ''}`}
                   title={selected === i ? 'Type on the pad below' : estimated ? 'Sim estimate (not measured since the last stop). Tap to enter a measurement.' : 'Measured. Tap to change.'}
                 >
-                  {selected === i && entryText ? entryText : formatCompact(heightsIn[i], 8)}
+                  {selected === i && entryText ? entryText : formatCompact(heightsIn[i])}
                 </span>
                 <span
                   className={`cell-load ${ratedPct[i] > 100 ? 'over' : ratedPct[i] > 85 ? 'warm' : ''}`}
-                  title={`${(loadsLb[i] / 1000).toFixed(1)} kips on this tower, ${Math.round(ratedPct[i])}% of winch rating, ${signedPct(overPct[i])} vs its share with the roof level`}
+                  title={`${(loadsLb[i] / 1000).toFixed(1)} kips on this tower, ${Math.round(ratedPct[i])}% of ${rig.lift} rating${(t.partsOfLine ?? rig.winch.partsOfLine) > 1 ? ` (${t.partsOfLine ?? rig.winch.partsOfLine} parts)` : ''}, ${signedPct(overPct[i])} vs its share with the roof level`}
                 >
                   <b style={{ color: ratedPct[i] > 100 ? 'var(--stop)' : loadColor(overPct[i]) }}>{(loadsLb[i] / 1000).toFixed(1)}k</b>
                   <i>{Math.round(ratedPct[i])}%</i>
@@ -83,7 +84,7 @@ export function TowerGrid() {
           })}
         </div>
       ))}
-      <div className="grid-edge">DOWNSTAGE &middot; AUDIENCE <span className="grid-total" title="Total load on all the winch lines">{totalKips.toFixed(0)} kips</span></div>
+      <div className="grid-edge">DOWNSTAGE &middot; AUDIENCE <span className="grid-total" title={`Total load on all the ${rig.lift} lines`}>{totalKips.toFixed(0)} kips</span></div>
     </div>
   )
 }

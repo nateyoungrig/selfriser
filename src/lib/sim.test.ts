@@ -5,7 +5,7 @@ import { towerLoads } from './loads'
 import { allSwitches, calibrate, forecast, runTravel, step, type SimModel, type Switch } from './sim'
 import { drumLayer, winchSpeed, type WinchState } from './winch'
 
-const base: WinchState = { towerLoadLb: 12000, heightIn: 60, feederFt: 100, ropeOnDrumAtZeroFt: 15, calibration: 1 }
+const base: WinchState = { towerLoadLb: 12000, heightIn: 60, feederFt: 100, ropeOnDrumAtZeroFt: 15, partsOfLine: 2, calibration: 1 }
 const speed = (s: Partial<WinchState>, dir: 1 | -1 = 1) => winchSpeed(rig.winch, rig.power, { ...base, ...s }, dir)
 
 describe('winchSpeed', () => {

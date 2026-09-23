@@ -1,8 +1,10 @@
 import type { Rig } from './types'
 import { edcoStage2 } from './edco-stage2'
+import { zeddsDead } from './zedds-dead'
+import { niteharts } from './niteharts'
 
-// Add a file per system and register it here.
-export const rigs: Rig[] = [edcoStage2]
+// Add a file per system and register it here. Order = tab order.
+export const rigs: Rig[] = [edcoStage2, zeddsDead, niteharts]
 
 export const defaultRigId = edcoStage2.id
 

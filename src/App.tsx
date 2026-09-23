@@ -1,3 +1,4 @@
+import { rigs } from './rigs'
 import { useActive, useStore } from './store'
 import { Scene } from './components/Scene'
 import { Legend, ViewBar } from './components/ViewBar'
@@ -20,17 +21,25 @@ export default function App() {
   const { rig } = useActive()
   const sheet = useStore((s) => s.sheet)
   const selected = useStore((s) => s.selected)
-  const { openSheet, masterReset } = useStore.getState()
+  const { openSheet, masterReset, setRig } = useStore.getState()
+  const lift = rig.lift
+  // Re-render everything when the display precision changes; the formatters read it from the store.
+  useStore((s) => s.ui.denom)
 
   return (
     <div className="app">
       <Hotkeys />
       <header>
-        <h1>{rig.name}</h1>
+        {/* One tab per roof system; each keeps its own lift, switches and settings. */}
+        <div className="rigtabs seg" role="tablist" aria-label="Roof system">
+          {rigs.map((r) => (
+            <button key={r.id} role="tab" aria-selected={r.id === rig.id} className={r.id === rig.id ? 'on' : ''} title={r.name} onClick={() => setRig(r.id)}>{r.short}</button>
+          ))}
+        </div>
         <nav>
           <button
             className="danger"
-            onClick={() => confirm('Master reset: roof back on the deck, learned winch speeds forgotten, all switches up, camera reset. Settings are kept. (Ctrl+Z brings the lift back.)') && masterReset()}
+            onClick={() => confirm(`Master reset: roof back on the deck, learned ${lift} speeds forgotten, all switches up, camera reset. Settings are kept. (Ctrl+Z brings the lift back.)`) && masterReset()}
           >RESET</button>
           <button onClick={() => openSheet('level')}>BUMPS</button>
           <button className="icon" title="Settings" aria-label="Settings" onClick={() => openSheet('settings')}><Gear /></button>
@@ -41,7 +50,7 @@ export default function App() {
         <Scene />
         <ViewBar />
         <Legend />
-        <div className="keys-hint">Space GO &middot; ↑↓ master run, or bump/run the picked winch &middot; ←→ pick winch (Esc = master) &middot; T switch ▲/○/▼ &middot; Ctrl+Z / Y undo redo &middot; WASD fly, Q/E height &middot; drag pan, right-drag orbit</div>
+        <div className="keys-hint">Space GO &middot; ↑↓ master run, or bump/run the picked {lift} &middot; ←→ pick {lift} (Esc = master) &middot; T switch ▲/○/▼ &middot; Ctrl+Z / Y undo redo &middot; WASD fly, Q/E height &middot; drag pan, right-drag orbit</div>
       </section>
 
       <section className={`controls ${selected !== null ? 'entering' : ''}`}>

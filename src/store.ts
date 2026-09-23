@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import { defaultRigId, getRig } from './rigs'
 import type { PowerSpec, Rig, WinchSpec } from './rigs/types'
 import { corrections, type LevelTarget } from './lib/level'
+import { setDisplayDenom } from './lib/units'
 import { towerLoads, type LoadOverrides } from './lib/loads'
 import { calibrate, runTravel, step, type SimModel, type Switch } from './lib/sim'
 import type { Direction } from './lib/winch'
@@ -42,7 +43,7 @@ export interface RigSettings {
   couplingLbPerIn?: number
   maxTrimFt?: number
   bumpIn?: number
-  towers?: Record<string, { label?: string; feederFt?: number; ropeOnDrumAtZeroFt?: number }>
+  towers?: Record<string, { label?: string; feederFt?: number; ropeOnDrumAtZeroFt?: number; partsOfLine?: number }>
   loads?: LoadOverrides
 }
 
@@ -59,6 +60,8 @@ interface Ui {
   timeScale: number
   /** Which height the bump list levels to. */
   levelTarget: LevelTarget
+  /** Lengths on screen round to 1/denom inch: 1 = nearest inch, 8 = eighths. */
+  denom: number
 }
 
 interface State {
@@ -242,7 +245,7 @@ export const useStore = create<State>()(
         winchSwitch: {},
         past: {},
         future: {},
-        ui: { view: 'iso', viewNonce: 0, exaggeration: 5, timeScale: 1, levelTarget: 'median' },
+        ui: { view: 'iso', viewNonce: 0, exaggeration: 5, timeScale: 1, levelTarget: 'median', denom: 1 },
         selected: null,
         entryText: '',
         sheet: null,
@@ -252,7 +255,7 @@ export const useStore = create<State>()(
           if (running) runCounter++
           set({ running })
         },
-        setRig: (id) => set({ rigId: id, selected: null }),
+        setRig: (id) => set({ rigId: id, selected: null, entryText: '' }),
         select: (i) => set({ selected: i, entryText: '' }),
         setEntryText: (entryText) => set({ entryText }),
         openSheet: (sheet) => set({ sheet, selected: null }),
@@ -359,6 +362,13 @@ function migratePersisted(saved: unknown, from: number): Partial<State> {
   }
   return st
 }
+
+// The formatters read the precision straight from the store so every length on screen agrees.
+setDisplayDenom(useStore.getState().ui.denom)
+useStore.subscribe((s) => setDisplayDenom(s.ui.denom))
+
+/** One-letter prefix for a lifter's name on the paddle and pad: W9 on a winch roof, M9 on a motor roof. */
+export const liftTag = (rig: Rig) => (rig.lift === 'motor' ? 'M' : 'W')
 
 const sessionCache = new Map<string, Session>()
 

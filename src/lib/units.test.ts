@@ -25,19 +25,26 @@ describe('parseLength', () => {
 })
 
 describe('format', () => {
-  it('formats feet-inches', () => {
-    expect(formatLength(280.5)).toBe(`23'-4 1/2"`)
-    expect(formatLength(60)).toBe(`5'-0"`)
-    expect(formatLength(143.99)).toBe(`12'-0"`)
-    expect(formatLength(7.125)).toBe(`0'-7 1/8"`)
+  it('rounds to the nearest inch by default', () => {
+    expect(formatLength(280.5)).toBe(`23'-5"`)
+    expect(formatLength(280.4)).toBe(`23'-4"`)
+    expect(formatDelta(2.25)).toBe('+2"')
+    expect(formatDelta(-0.5)).toBe('-1"')
+    expect(formatDelta(0.4)).toBe('0"')
   })
-  it('round-trips', () => {
-    for (const v of [0, 0.125, 59.875, 60, 147.5, 733.25]) expect(parseLength(formatLength(v))).toBeCloseTo(v, 6)
+  it('formats feet-inches to eighths when asked', () => {
+    expect(formatLength(280.5, 8)).toBe(`23'-4 1/2"`)
+    expect(formatLength(60, 8)).toBe(`5'-0"`)
+    expect(formatLength(143.99, 8)).toBe(`12'-0"`)
+    expect(formatLength(7.125, 8)).toBe(`0'-7 1/8"`)
   })
-  it('formats deltas', () => {
-    expect(formatDelta(2.25)).toBe('+2 1/4"')
-    expect(formatDelta(-0.5)).toBe('-1/2"')
-    expect(formatDelta(0.01)).toBe('0"')
-    expect(formatDelta(-6)).toBe('-6"')
+  it('round-trips at eighths', () => {
+    for (const v of [0, 0.125, 59.875, 60, 147.5, 733.25]) expect(parseLength(formatLength(v, 8))).toBeCloseTo(v, 6)
+  })
+  it('formats deltas to eighths when asked', () => {
+    expect(formatDelta(2.25, 8)).toBe('+2 1/4"')
+    expect(formatDelta(-0.5, 8)).toBe('-1/2"')
+    expect(formatDelta(0.01, 8)).toBe('0"')
+    expect(formatDelta(-6, 8)).toBe('-6"')
   })
 })

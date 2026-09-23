@@ -16,9 +16,9 @@ export function Summary() {
   return (
     <div className="summary">
       <div className={`chip ${report.status}`}>{STATUS_TEXT[report.status]}</div>
-      <div className="stat"><label>AVG</label><b>{formatCompact(report.meanIn, 4)}</b></div>
-      <div className="stat"><label>HI-LO</label><b>{formatDeltaCompact(report.spreadIn, 4).replace('+', '')}</b></div>
-      <div className="stat"><label>WORST PAIR</label><b className={worst?.status}>{worst ? `${label(worst.a)}-${label(worst.b)} ${formatDeltaCompact(Math.abs(worst.diffIn), 4).replace('+', '')}` : '-'}</b></div>
+      <div className="stat"><label>AVG</label><b>{formatCompact(report.meanIn)}</b></div>
+      <div className="stat"><label>HI-LO</label><b>{formatDeltaCompact(report.spreadIn).replace('+', '')}</b></div>
+      <div className="stat"><label>WORST PAIR</label><b className={worst?.status}>{worst ? `${label(worst.a)}-${label(worst.b)} ${formatDeltaCompact(Math.abs(worst.diffIn)).replace('+', '')}` : '-'}</b></div>
       <button title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>↶</button>
       <button title="Redo (Ctrl+Y)" disabled={!canRedo} onClick={redo}>↷</button>
     </div>
