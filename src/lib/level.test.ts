@@ -58,6 +58,7 @@ describe('other rigs', () => {
     expect(niteharts.towers).toHaveLength(14)
     // 6 + 6 + 2 towers: 5 + 5 + 1 along the rows, 6 + 2 across = 19 neighbor pairs.
     expect(niteharts.adjacency).toHaveLength(19)
-    expect(niteharts.towers.filter((t) => t.partsOfLine === 2).map((t) => t.id)).toEqual(['DS3', 'DS4', 'US3'])
+    expect(niteharts.towers.filter((t) => t.motors === 2).map((t) => t.id)).toEqual(['DS3', 'DS4', 'US3', 'US4'])
+    expect(niteharts.towers.reduce((s, t) => s + (t.motors ?? 1), 0)).toBe(18)
   })
 })

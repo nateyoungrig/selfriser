@@ -41,6 +41,8 @@ export interface Tower {
   ropeOnDrumAtZeroFt: number
   /** Parts of line at this tower when it differs from the rig's lifter (single vs double reeve). */
   partsOfLine?: number
+  /** Lifters sharing this tower's load (two chain motors on one sleeve block). Default 1. */
+  motors?: number
 }
 
 export interface RoofMember {

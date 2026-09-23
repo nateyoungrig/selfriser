@@ -76,7 +76,7 @@ export function Settings() {
       <p className="hint">Load override wins over the estimate - use it when you have engineering reactions or load-cell readings. Leave at 0 to use the estimate.</p>
       <div className="scroll-x">
         <table className="tower-table">
-          <thead><tr><th>Tower</th><th>Label</th><th>Feeder ft</th><th>Parts of line</th>{rig.winch.kind === 'winch' && <th>Rope on drum at deck, ft</th>}<th>Estimate</th><th>Override kips</th></tr></thead>
+          <thead><tr><th>Tower</th><th>Label</th><th>Feeder ft</th><th>Parts of line</th><th>{rig.lift === 'motor' ? 'Motors' : 'Winches'}</th>{rig.winch.kind === 'winch' && <th>Rope on drum at deck, ft</th>}<th>Estimate</th><th>Override kips</th></tr></thead>
           <tbody>
             {rig.towers.map((t, i) => (
               <tr key={t.id}>
@@ -84,6 +84,7 @@ export function Settings() {
                 <td><input className="text" value={t.label} onChange={(e) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], label: e.target.value || base.towers[i].label } } })} /></td>
                 <td><NumberField value={t.feederFt} base={base.towers[i].feederFt} onChange={(v) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], feederFt: v } } })} /></td>
                 <td><NumberField value={t.partsOfLine ?? rig.winch.partsOfLine} base={base.towers[i].partsOfLine ?? base.winch.partsOfLine} onChange={(v) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], partsOfLine: v } } })} /></td>
+                <td><NumberField value={t.motors ?? 1} base={base.towers[i].motors ?? 1} onChange={(v) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], motors: Math.max(1, Math.round(v)) } } })} /></td>
                 {rig.winch.kind === 'winch' && <td><NumberField value={t.ropeOnDrumAtZeroFt} base={base.towers[i].ropeOnDrumAtZeroFt} onChange={(v) => patch({ towers: { [t.id]: { ...settings.towers?.[t.id], ropeOnDrumAtZeroFt: v } } })} /></td>}
                 <td className="dim">{(report.estimatedLb[i] / 1000).toFixed(1)}k → {(report.towerLb[i] / 1000).toFixed(1)}k</td>
                 <td>

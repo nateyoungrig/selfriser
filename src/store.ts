@@ -43,7 +43,7 @@ export interface RigSettings {
   couplingLbPerIn?: number
   maxTrimFt?: number
   bumpIn?: number
-  towers?: Record<string, { label?: string; feederFt?: number; ropeOnDrumAtZeroFt?: number; partsOfLine?: number }>
+  towers?: Record<string, { label?: string; feederFt?: number; ropeOnDrumAtZeroFt?: number; partsOfLine?: number; motors?: number }>
   loads?: LoadOverrides
 }
 

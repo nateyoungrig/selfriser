@@ -29,8 +29,9 @@ const towers: Tower[] = [
 ]
 
 function tower(id: string, label: string, x: number, y: number): Tower {
-  // ASSUMED: distro upstage center, cable up the tower to the motor.
-  return { id, label, x, y, feederFt: Math.round(60 + Math.abs(x - MID_X) + (y - US_Y) + 50), ropeOnDrumAtZeroFt: 0 }
+  // ASSUMED: two 2-ton motors per double-reeve block, one chain each, like the same blocks on Niteharts
+  // (the drawing lists 12 "2 Ton Down" hoists: 8 here + 4 audio). Distro upstage center, cable up the tower.
+  return { id, label, x, y, feederFt: Math.round(60 + Math.abs(x - MID_X) + (y - US_Y) + 50), ropeOnDrumAtZeroFt: 0, motors: 2 }
 }
 
 const members: RoofMember[] = [
@@ -45,19 +46,19 @@ const members: RoofMember[] = [
 export const zeddsDead: Rig = {
   id: 'zedds-dead',
   name: "Zedd's Dead - 200 N Grand",
-  short: "ZEDD'S",
+  short: "ZEDD'S DEAD",
   source: 'SFX GP Zedds Dead V3.pdf (Stage FX, 9/14/26)',
   lift: 'motor',
   towers,
   adjacency: gridAdjacency(towers),
   members,
-  // X box truss 7'6" is 409 lb (Sht 8) = 55 plf; sleeve blocks (739 lb each) ride with the roof.
-  memberPlf: { main: 55, cross: 55 },
+  // Sht 8: 28 X box trusses at 409 lb = 11.4 kips, spread over the 313 ft of runs drawn here (37 plf).
+  memberPlf: { main: 37, cross: 37 },
   areaLoads: [
-    // ASSUMED: gable beams, standoffs, purlins, keder and skins A/B spread over the roof.
-    { id: 'roof', label: 'Roof build-up + skins', x0: ROOF_X0, y0: ROOF_Y0, x1: ROOF_X1, y1: ROOF_Y1, psf: 2 },
-    // Sht 8: 8 x "2 Ton Super Grid Down" hung under the roof. ASSUMED 250 lb each, spread.
-    { id: 'grid-down', label: 'Super grid down (8 motors)', x0: ROOF_X0, y0: US_Y, x1: ROOF_X1, y1: DS_Y, psf: 1 },
+    // Sht 8 build-up: gable beams, standoffs, purlins, ladder end frames, keder and skins A/B, about 3.8 kips.
+    { id: 'roof', label: 'Roof build-up + skins', x0: ROOF_X0, y0: ROOF_Y0, x1: ROOF_X1, y1: ROOF_Y1, psf: 1.5 },
+    // Sht 8: 8 x "2 Ton Super Grid Down" hung under the roof, 250 lb each.
+    { id: 'grid-down', label: 'Super grid down (8 motors)', x0: ROOF_X0, y0: US_Y, x1: ROOF_X1, y1: DS_Y, psf: 0.75 },
   ],
   pointLoads: [
     // Sht 7: PA per side = audio front 1,567 lb + rear 1,950 lb, on the downstage cantilever corners.
@@ -68,11 +69,11 @@ export const zeddsDead: Rig = {
   // ASSUMED: a small stiff roof shares load between towers harder per inch than the big grids.
   couplingLbPerIn: 200,
   winch: {
-    // "ST 20.5" Pulley Block Double Reeve STT" x4 (Sht 4/8) on 2-ton chain motors: two parts of chain per tower.
-    // Chain speed, motor amps and slip ASSUMED (16 fpm class hoist -> roof moves 8 fpm).
+    // "ST 20.5" Pulley Block Double Reeve STT" x4 (Sht 4/8), two 2-ton chain motors each, one chain apiece.
+    // Chain speed, motor amps and slip ASSUMED (16 fpm class hoist).
     kind: 'hoist',
     lineFpmNoLoad: 16,
-    partsOfLine: 2,
+    partsOfLine: 1,
     ratedLinePullLb: 4000,
     ratedSlip: 0.04,
     mechEfficiency: 0.85,

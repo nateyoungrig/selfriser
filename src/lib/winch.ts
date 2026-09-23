@@ -11,6 +11,8 @@ export interface WinchState {
   ropeOnDrumAtZeroFt: number
   /** Parts of line at this tower. */
   partsOfLine: number
+  /** Motors sharing the tower load; each sees load / motors. */
+  motors: number
   /** Learned from field measurements; 1 = behaves like the model. */
   calibration: number
 }
@@ -50,7 +52,7 @@ export function drumLayer(spec: WinchSpec, ropeOnDrumFt: number): { layer: numbe
  *  - Rope stacking onto the drum raises line speed a step per layer.
  */
 export function winchSpeed(spec: WinchSpec, power: PowerSpec, s: WinchState, dir: Direction): WinchReadout {
-  const linePullLb = s.towerLoadLb / s.partsOfLine
+  const linePullLb = s.towerLoadLb / s.motors / s.partsOfLine
   const loadFraction = linePullLb / spec.ratedLinePullLb
   // Rated slip is quoted hoisting rated load, friction included.
   const torqueFraction = dir === 1 ? loadFraction : loadFraction * spec.mechEfficiency ** 2

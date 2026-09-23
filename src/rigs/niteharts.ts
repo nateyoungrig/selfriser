@@ -25,18 +25,19 @@ const ROOF_Y1 = ft(61, 6.75)
 const CENTER_X = (COL_X[2] + COL_X[3]) / 2
 
 // Numbered the way the crew calls them: 1-6 downstage SR -> SL, 7-12 middle row, 13-14 the two upstage.
-// Sht 5 legend: double-reeve blocks (two parts of chain, half speed) on the heavy center towers DS 3/4 and US 3;
-// US 4 hangs its motor straight off a lift truss with no block. Everything else is a single-reeve block.
+// Sht 5 tower plan: 18 "2 Ton" motors on 14 towers. The four heavy center towers (DS 3/4, US 3/4) each show
+// two motors, one chain apiece, on a double-reeve block (US 4 on a lift truss); every other tower has one motor
+// on a single-reeve block. Two motors share the load and run together, so the tower moves at chain speed.
 const towers: Tower[] = [
   ...COL_X.map((x, i) => tower(`DS${i + 1}`, `${i + 1}`, x, DS_Y, i === 2 || i === 3 ? 2 : 1)),
   ...COL_X.map((x, i) => tower(`M${i + 1}`, `${i + 7}`, x, MID_Y, 1)),
   tower('US3', '13', COL_X[2], US_Y, 2),
-  tower('US4', '14', COL_X[3], US_Y, 1),
+  tower('US4', '14', COL_X[3], US_Y, 2),
 ]
 
-function tower(id: string, label: string, x: number, y: number, partsOfLine: number): Tower {
+function tower(id: string, label: string, x: number, y: number, motors: number): Tower {
   // ASSUMED: distro upstage center; cable along the deck and up the tower to the motor.
-  return { id, label, x, y, feederFt: Math.round(100 + Math.abs(x - CENTER_X) + y), ropeOnDrumAtZeroFt: 0, partsOfLine }
+  return { id, label, x, y, feederFt: Math.round(100 + Math.abs(x - CENTER_X) + y), ropeOnDrumAtZeroFt: 0, motors }
 }
 
 // Cross-truss lines without towers sit 18'-7 1/2" off the tower columns (Sht 6).
@@ -63,8 +64,9 @@ export const niteharts: Rig = {
   // X box truss 7'6" is 409 lb (Sht 15) = 55 plf; sleeve blocks (740 lb) ride with the roof.
   memberPlf: { main: 55, cross: 55 },
   areaLoads: [
-    // ASSUMED: gable beams, standoffs, purlins, keder and skins over the center four columns (Sht 7).
-    { id: 'roof', label: 'Roof build-up + skins', x0: COL_X[1], y0: ROOF_Y0, x1: COL_X[4], y1: ROOF_Y1, psf: 2 },
+    // Sht 15 build-up over the center four columns: gable beams, standoffs, purlins, keder, hinge adapters and
+    // skins add to about 13 kips over 9,400 sq ft.
+    { id: 'roof', label: 'Roof build-up + skins', x0: COL_X[1], y0: ROOF_Y0, x1: COL_X[4], y1: ROOF_Y1, psf: 1.5 },
     // Sht 14: 27 aluminum spanners (209 lb each) strapped under the roof over the stage.
     { id: 'spanners', label: 'Spanner sub-grid', x0: COL_X[1], y0: US_Y, x1: COL_X[4], y1: DS_Y + ft(5), psf: 1 },
   ],
@@ -77,8 +79,8 @@ export const niteharts: Rig = {
   loadBandKips: null,
   couplingLbPerIn: 300,
   winch: {
-    // 18 x "2 Ton" motors (Sht 5/15). Chain speed, motor amps and slip ASSUMED (16 fpm class hoist:
-    // single-reeve towers move 16 fpm, double-reeve towers 8 fpm).
+    // 18 x "2 Ton" motors (Sht 5/15), one part of chain each. Chain speed, motor amps and slip ASSUMED
+    // (16 fpm class hoist).
     kind: 'hoist',
     lineFpmNoLoad: 16,
     partsOfLine: 1,

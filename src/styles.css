@@ -42,7 +42,7 @@ button.on { background: var(--text); color: var(--bg); border-color: var(--text)
 header { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 header h1 { font-size: 13px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rigtabs { flex: 1; min-width: 0; }
-.rigtabs button { flex: 1; min-width: 0; padding: 7px 4px; font-size: 10px; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rigtabs button { flex: 1; min-width: 0; padding: 7px 2px; font-size: 9.5px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 header nav { display: flex; gap: 4px; }
 .app > * { min-width: 0; }
 header nav button { padding: 6px 8px; font-size: 11px; }
@@ -117,7 +117,9 @@ header nav button.icon { display: inline-flex; align-items: center; padding: 5px
 .cell.off { background: #12171e; }
 .cell.off .winch-num, .cell.off .cell-load { opacity: 0.55; }
 .cell-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.cell-dev { font-family: var(--cond); font-size: 17px; font-weight: 800; white-space: nowrap; }
+.cell-dev { font-family: var(--cond); font-size: 17px; font-weight: 800; white-space: nowrap; margin-left: auto; }
+/* Towers with two motors on one sleeve block get a small tag next to the number. */
+.cell-motors { font-family: var(--cond); font-size: 11px; font-weight: 800; color: var(--num); border: 1px solid var(--num-line); border-radius: 5px; padding: 2px 4px; margin-left: 5px; line-height: 1; }
 /* The height is the field. It always stays white: an estimate goes italic with an EST tag. */
 .cell-height {
   display: flex; align-items: center; gap: 1px; min-height: 40px; padding: 4px 6px; margin: 0 -2px; border-radius: 8px;

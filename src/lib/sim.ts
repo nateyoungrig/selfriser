@@ -21,6 +21,7 @@ export function readouts(model: SimModel, heightsIn: number[], dir: Direction): 
       feederFt: t.feederFt,
       ropeOnDrumAtZeroFt: t.ropeOnDrumAtZeroFt,
       partsOfLine: t.partsOfLine ?? rig.winch.partsOfLine,
+      motors: t.motors ?? 1,
       calibration: model.calibration[i] ?? 1,
     }, dir),
   )

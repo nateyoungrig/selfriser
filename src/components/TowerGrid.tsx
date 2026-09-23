@@ -62,6 +62,7 @@ export function TowerGrid() {
                 <span className="devbar"><i style={{ height: `${fill}%`, [dev >= 0 ? 'bottom' : 'top']: '50%', background: devColor }} /></span>
                 <div className="cell-head">
                   <span className="winch-num">{t.label}</span>
+                  {(t.motors ?? 1) > 1 && <span className="cell-motors" title={`${t.motors} ${rig.lift}s on this tower, run together`}>×{t.motors}</span>}
                   <span className="cell-dev" style={{ color: devColor }}>{formatDeltaCompact(dev)}</span>
                 </div>
                 {/* The height is the field: picked, it shows what is being typed with a caret. */}
@@ -73,7 +74,7 @@ export function TowerGrid() {
                 </span>
                 <span
                   className={`cell-load ${ratedPct[i] > 100 ? 'over' : ratedPct[i] > 85 ? 'warm' : ''}`}
-                  title={`${(loadsLb[i] / 1000).toFixed(1)} kips on this tower, ${Math.round(ratedPct[i])}% of ${rig.lift} rating${(t.partsOfLine ?? rig.winch.partsOfLine) > 1 ? ` (${t.partsOfLine ?? rig.winch.partsOfLine} parts)` : ''}, ${signedPct(overPct[i])} vs its share with the roof level`}
+                  title={`${(loadsLb[i] / 1000).toFixed(1)} kips on this tower, ${Math.round(ratedPct[i])}% of the tower's ${rig.lift} rating${(t.motors ?? 1) > 1 ? ` (${t.motors} ${rig.lift}s)` : ''}${(t.partsOfLine ?? rig.winch.partsOfLine) > 1 ? ` (${t.partsOfLine ?? rig.winch.partsOfLine} parts)` : ''}, ${signedPct(overPct[i])} vs its share with the roof level`}
                 >
                   <b style={{ color: ratedPct[i] > 100 ? 'var(--stop)' : loadColor(overPct[i]) }}>{(loadsLb[i] / 1000).toFixed(1)}k</b>
                   <i>{Math.round(ratedPct[i])}%</i>
