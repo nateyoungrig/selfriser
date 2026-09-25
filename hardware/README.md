@@ -177,8 +177,9 @@ they're back inside. That is a prompt for the operator to stop the hoists, not a
 | Part | Notes | ~$ |
 |---|---|---|
 | [DFRobot SEN0366](https://www.dfrobot.com/product-2108.html) laser | Red-dot phase-shift laser, 80 m indoors / 50 m outdoors, ±1 mm, UART. Also at DigiKey and Mouser. | 70 |
-| [Seeed XIAO ESP32C3](https://www.seeedstudio.com/Seeed-XIAO-ESP32C3-p-5431.html) | Thumbnail-size ESP32-C3 that comes with an external antenna on a lead, for range across a site. Seeed, DigiKey, some Micro Centers. Get one more for the hub. | 5-7 |
-| IP65 enclosure, cable glands | | 15 |
+| [Seeed XIAO ESP32C3](https://www.seeedstudio.com/Seeed-XIAO-ESP32C3-p-5431.html) | Thumbnail-size ESP32-C3 with a U.FL antenna jack, for range across a site. Seeed, DigiKey, Amazon (Seeed's store), some Micro Centers. Get one more for the hub. Pre-soldered headers if you don't want to solder. | 5-11 |
+| Antenna | The XIAO has **no usable antenna on the board**: without one the range is a few feet. Resellers' packs don't always include it. For the box: a U.FL to RP-SMA bulkhead pigtail and an RP-SMA 2.4 GHz rubber-duck antenna. For the bench: a U.FL flex antenna. | 5-10 |
+| IP65 box, cable gland, vent plug, silica gel | See [Weatherproof box](#weatherproof-box). | 15-20 |
 | Power | 12 V battery with a 5 V buck, or a small 120 V to 5 V supply. Never tap the hoist's 480 V. | 10-15 |
 | Bracket and target | Laser on the sleeve block looking down; a matte white or orange target plate on the deck under it. Outdoors in sun the plate makes the difference. | 10 |
 
@@ -214,6 +215,43 @@ and crowds far better; that would mean replacing `include/radio.h`, and the app 
 Set the tower number the same way (`tower 7`). With the roof on the deck, **ZERO ALL** in LINK. The
 SEN0366 reports a few times a second, which at 16 fpm is a few inches of travel between readings; fine to
 watch, and the reason this is not a control loop.
+
+### Weatherproof box
+
+```
+        rubber-duck antenna (outside, pointing up, toward the hub)
+              │  RP-SMA bulkhead through the lid or the hub-facing side
+   ┌──────────┴──────────┐  IP65 box, light coloured (stays cooler in sun)
+   │  XIAO on standoffs  │
+   │  or foam tape       │══ cable gland ── power in, drip loop outside
+   │  silica gel         │
+   │  SEN0366 bolted to  │
+   │  the floor, lenses  │
+   │  over an open hole  │
+   └──────┤ hole ├───────┘  bottom face, pointing straight down at the deck
+          ╵ short hood ╵    a stub of PVC pipe keeps sun and splash off the lenses
+               ↓ laser
+```
+
+- **Box:** an IP65 ABS or polycarbonate junction box about 4×4×2" (100×100×60 mm), or a grey PVC
+  weatherproof box from the hardware store. Light coloured: a black box in the sun gets hot, and the SEN0366
+  has an operating temperature range (check its datasheet).
+- **Laser:** on the bottom face, pointing straight down, lenses over a hole drilled through the box. Seal
+  around its edge with foam gasket or a bead of silicone. **No window over the hole:** plastic or glass
+  reflects part of the beam back into the sensor and ruins the readings. Facing down, rain doesn't get in; a
+  short hood blocks spray and glare. Mount it **plumb**: a tilted laser reads long.
+- **Board:** nylon standoffs, or double-sided foam tape on a scrap of plastic. Hot glue where the wires meet
+  the board, so vibration doesn't break the joints.
+- **Antenna outside:** through an RP-SMA bulkhead, never inside a metal box.
+- **Power:** through a cable gland (PG7 suits thin cable) with a drip loop. A USB power bank inside is fine
+  for a test; run power in for a show day.
+- **Condensation:** sealed boxes breathe and collect water as the temperature swings. A silica gel pack, and
+  a vent plug (breathable membrane) or a pinhole drain at the lowest corner away from the electronics.
+- **On the sleeve block:** stainless hose clamps, U-bolts or a strut clamp onto the steel, antenna on the side
+  of the tower facing the hub. **It hangs over people:** a positive mechanical attachment plus a secondary
+  safety cable, like anything else rigged overhead. Never magnets or zip ties alone.
+- **Build one first.** Take it to a site or a big yard and check in LINK that the readings are steady and
+  the tower stays live at your farthest distance, then build the rest.
 
 ## Safety rules in the tower firmware
 
