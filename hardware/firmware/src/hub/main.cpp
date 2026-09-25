@@ -12,6 +12,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 
+#include "board.h"
 #include "radio.h"
 #include "wire_format.h"
 
@@ -31,7 +32,6 @@ WebSocketsServer ws(81);
 #define HUB_CHANNEL 1
 #endif
 
-constexpr int PIN_LED = 8;  // ESP32-C3 SuperMini, active low
 constexpr uint32_t STATUS_MS = 1000;
 constexpr uint32_t BEACON_MS = 500;
 
@@ -203,7 +203,7 @@ void sendStatus() {
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_LED, OUTPUT);
+  ledBegin();
   WiFi.mode(WIFI_STA);
   uint8_t ch = HUB_CHANNEL;
 #ifdef HUB_WIFI_SSID
@@ -245,5 +245,5 @@ void loop() {
   }
   // LED: flickers with app traffic, slow blink idle.
   bool busy = now - lastActivityMs < 150;
-  digitalWrite(PIN_LED, (busy ? (now / 40) % 2 : (now / 1000) % 2) ? LOW : HIGH);
+  led(busy ? (now / 40) % 2 : (now / 1000) % 2);
 }

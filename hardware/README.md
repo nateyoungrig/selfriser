@@ -74,7 +74,10 @@ get out of level, just like a sleeve block racking on a real tower.
 - **Cable:** the laser rides the sleeve, so give it about a metre of four-conductor ribbon or servo wire with a
   loop to the controller at the base.
 
-## Wiring (ESP32-C3 SuperMini)
+## Wiring (ESP32-C3 SuperMini or Seeed XIAO ESP32C3)
+
+Both boards use the same GPIOs (the XIAO's pin names in `firmware/include/board.h`), except the XIAO has
+no GPIO 1: its top limit switch goes on **D0** (GPIO 2), and it has no status LED.
 
 | From | To |
 |---|---|
@@ -174,19 +177,39 @@ they're back inside. That is a prompt for the operator to stop the hoists, not a
 | Part | Notes | ~$ |
 |---|---|---|
 | [DFRobot SEN0366](https://www.dfrobot.com/product-2108.html) laser | Red-dot phase-shift laser, 80 m indoors / 50 m outdoors, ±1 mm, UART. Also at DigiKey and Mouser. | 70 |
-| ESP32 with an external antenna connector, and a 2.4 GHz antenna | For range across a site: ESP32-C3 or S3 boards with a U.FL / IPEX jack. | 15 |
+| [Seeed XIAO ESP32C3](https://www.seeedstudio.com/Seeed-XIAO-ESP32C3-p-5431.html) | Thumbnail-size ESP32-C3 that comes with an external antenna on a lead, for range across a site. Seeed, DigiKey, some Micro Centers. Get one more for the hub. | 5-7 |
 | IP65 enclosure, cable glands | | 15 |
 | Power | 12 V battery with a 5 V buck, or a small 120 V to 5 V supply. Never tap the hoist's 480 V. | 10-15 |
 | Bracket and target | Laser on the sleeve block looking down; a matte white or orange target plate on the deck under it. Outdoors in sun the plate makes the difference. | 10 |
 
 Wiring: SEN0366 **VCC** to 3.3 V (it runs on 3.3-5 V; at 3.3 V its logic matches the ESP32), **GND**,
-its **TX** to GPIO **20**, its **RX** to GPIO **21**. It's a Class 2 visible laser: aim it away from people's
-eyes.
+its **TX** to GPIO **20** (XIAO pin **D7 / RX**), its **RX** to GPIO **21** (XIAO **D6 / TX**). It's a Class 2
+visible laser: aim it away from people's eyes.
 
 ```
-pio run -e monitor -t upload        # SEN0366, monitor only
+pio run -e monitor-xiao -t upload   # SEN0366 on a XIAO ESP32C3, monitor only
+pio run -e hub-xiao -t upload       # the hub on a XIAO
+pio run -e monitor -t upload        # SEN0366 on a SuperMini, monitor only
 pio run -e monitor-vl53 -t upload   # the model's VL53L1X towers as monitor only
 ```
+
+### Range across a site
+
+Every board talks ESP-NOW in Espressif's **long-range mode** (250 kbit/s, several times the reach of
+normal 2.4 GHz Wi-Fi). We send about 20 bytes a few times a second per tower, so the slower rate costs
+nothing. Only ESP32s can hear it, and every board in a system has to match: to turn it off, add
+`-DRADIO_STANDARD` to `[env]` in `platformio.ini` and reflash everything.
+
+Mounting matters as much as the board:
+
+- **Antenna outside metal.** A plastic box, or the antenna on the outside of a metal one.
+- **Clear of the steel,** on the side of the tower that faces the hub.
+- **Hub up high** with a clear view of the towers, not under the roof. It can sit on a USB extension.
+- **Test first:** walk one tower to the farthest point on site, up on the steel if you can, and watch its
+  row in LINK before buying for every tower.
+
+If 2.4 GHz still won't reach, 915 MHz LoRa boards (Heltec WiFi LoRa 32, LilyGO T-Beam) get through steel
+and crowds far better; that would mean replacing `include/radio.h`, and the app wouldn't change.
 
 Set the tower number the same way (`tower 7`). With the roof on the deck, **ZERO ALL** in LINK. The
 SEN0366 reports a few times a second, which at 16 fpm is a few inches of travel between readings; fine to

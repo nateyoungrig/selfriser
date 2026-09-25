@@ -1,4 +1,10 @@
 // ESP-NOW plumbing shared by the hub and the towers: broadcast only, no pairing.
+//
+// Long range by default: every packet goes out at Espressif's LR rate (250 kbit/s), which reaches
+// several times further than normal 2.4 GHz Wi-Fi and gets through clutter better. We send about
+// 20 bytes a few times a second per tower, so the lower rate costs nothing. Only other ESP32s can
+// hear LR, and every board in a system must match: build all of them with -DRADIO_STANDARD to
+// turn it off. The radio also keeps 802.11b/g/n on, so a Wi-Fi hub can still join the router.
 #pragma once
 #include <Arduino.h>
 #include <WiFi.h>
@@ -35,8 +41,16 @@ inline uint8_t channel() {
 
 /** Call after WiFi.mode(). ch = 0 keeps whatever channel the WiFi connection is on. */
 inline bool begin(Handler onPacket, uint8_t ch) {
+#ifndef RADIO_STANDARD
+  // Receive LR as well as b/g/n (the Wi-Fi hub still needs b/g/n for the router).
+  esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N | WIFI_PROTOCOL_LR);
+#endif
   if (ch) setChannel(ch);
   if (esp_now_init() != ESP_OK) return false;
+#ifndef RADIO_STANDARD
+  // Transmit every ESP-NOW frame at the LR rate.
+  esp_wifi_config_espnow_rate(WIFI_IF_STA, WIFI_PHY_RATE_LORA_250K);
+#endif
   handler = onPacket;
   esp_now_register_recv_cb(onRecv);
   esp_now_peer_info_t peer = {};

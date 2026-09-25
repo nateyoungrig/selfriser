@@ -23,6 +23,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 
+#include "board.h"
 #include "radio.h"
 #include "wire_format.h"
 
@@ -43,17 +44,7 @@ constexpr bool MONITOR = false;
 #define FW_VERSION "0.1.0"
 #endif
 
-// ESP32-C3 SuperMini pinout (see hardware/README.md). Change here for another board.
-constexpr int PIN_SDA = 6;
-constexpr int PIN_SCL = 7;
-constexpr int PIN_MOTOR_A1 = 3;  // DRV8833 AIN1 / AIN2: the spool motor
-constexpr int PIN_MOTOR_A2 = 4;
-constexpr int PIN_MOTOR_B1 = 5;  // DRV8833 BIN1 / BIN2: second motor on a two-motor tower
-constexpr int PIN_MOTOR_B2 = 10;
-constexpr int PIN_TOP_LIMIT = 1;  // optional overtravel switch to GND, normally open
-constexpr int PIN_LED = 8;        // on-board LED, active low
-constexpr int PIN_LASER_RX = 20;  // SEN0366 TX -> here
-constexpr int PIN_LASER_TX = 21;  // SEN0366 RX <- here
+// Pins: include/board.h (SuperMini, or the XIAO with -DBOARD_XIAO_C3).
 
 constexpr uint32_t DEADMAN_MS = 400;
 constexpr uint32_t STALL_MS = 1500;
@@ -517,7 +508,7 @@ void console() {
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_LED, OUTPUT);
+  ledBegin();
   pinMode(PIN_TOP_LIMIT, INPUT_PULLUP);
   loadSettings();
   if (!MONITOR) {
@@ -551,5 +542,5 @@ void loop() {
   // LED: solid while moving, slow blink linked, fast blink hunting for the hub or unassigned.
   bool linked = now - lastHubMs < HUB_LOST_MS;
   bool on = motorDir ? true : (cfg.tower && linked) ? (now / 1000) % 2 : (now / 150) % 2;
-  digitalWrite(PIN_LED, on ? LOW : HIGH);
+  led(on);
 }
