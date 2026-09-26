@@ -216,6 +216,35 @@ Set the tower number the same way (`tower 7`). With the roof on the deck, **ZERO
 SEN0366 reports a few times a second, which at 16 fpm is a few inches of travel between readings; fine to
 watch, and the reason this is not a control loop.
 
+### Before the laser arrives: bench test with two XIAOs
+
+Everything but the laser can be proven with two XIAO ESP32C3s, antennas, a jumper wire and a power bank:
+flashing, the long-range radio, the hub, the app's LINK, and how far the radio reaches on site.
+
+1. **Tools, once:** [VS Code](https://code.visualstudio.com/) with the PlatformIO extension, [Node.js](https://nodejs.org/)
+   LTS, and this repo on the `claude/robotic-winch-scale-model-vifz9h` branch. Snap an antenna onto each XIAO
+   (the gold U.FL plug) before powering it.
+2. **Hub:** plug XIAO #1 into the computer and run `pio run -e hub-xiao -t upload` from `hardware/firmware/`.
+   If the upload can't find the board, hold the XIAO's **B** (boot) button while plugging it in, then retry.
+3. **Tower:** plug in XIAO #2, `pio run -e monitor-xiao-loopback -t upload`, then `pio device monitor` and type
+   `tower 1` then `info`. The laser line says **NOT READING**: nothing is wired yet.
+4. **Stand-in laser:** a female-female jumper from **D6** to **D7** on the tower XIAO. `info` now says
+   **reading**, with a distance that sweeps between 1 m and 10 m every two minutes (`sim 3000` pins it at
+   3 m, `sim sweep` goes back). Those frames go through the same parser the SEN0366's will.
+5. **App:** in the repo, `npm install` then `npm run dev`, and open `http://localhost:5173` in **Chrome or
+   Edge**. Plug the hub into the computer and the tower into a power bank. Pick the **EDCO** tab (monitor
+   only), **LINK → CONNECT USB HUB**, pick the hub's port. Tower 1 shows *ready · monitor* with a live height,
+   and the tower 1 card on the main screen has the green dot. **ZERO ALL** makes the current reading 0.
+6. **Failure check:** pull the jumper. Within a couple of seconds the card says **NO LASER**. Put it back.
+7. **Range walk:** carry the tower (on its power bank) away from the hub, ideally around a real site and up
+   against steel, and watch its row in LINK. Note where it drops out. That distance decides whether the
+   plain XIAO antennas are enough or you need the rubber-duck antennas or a better hub spot.
+8. **Current draw (optional):** a USB-C inline meter between the power bank and the tower tells you the real
+   draw, and so how big a battery a show day needs. Add the laser's draw once it arrives.
+
+When the SEN0366 comes, flash the tower with `monitor-xiao` instead (no stand-in), wire the laser (VCC 3.3 V,
+GND, laser TX to D7, laser RX to D6) and repeat step 5.
+
 ### Weatherproof box
 
 ```

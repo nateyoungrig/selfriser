@@ -14,6 +14,9 @@
 // Build options (platformio.ini envs):
 //   SENSOR_SEN0366  DFRobot SEN0366 red-dot laser on UART (50 m outdoors, +-1 mm) instead of the
 //                   VL53L1X: the full-size laser.
+//   LASER_LOOPBACK  bench test before the laser arrives: the board sends itself SEN0366 frames on TX.
+//                   Jumper TX to RX (XIAO D6 to D7) and it reports a slowly sweeping height through the
+//                   real parser; pull the jumper and it reports NO LASER. Console: sim <mm> | sim sweep.
 //   MONITOR_ONLY    no motor outputs at all. The tower only measures and reports; RUN / GOTO / STOP
 //                   are ignored and the motor pins are never configured. For real roofs, where the
 //                   hoists stay on their own rated controls.
@@ -218,7 +221,26 @@ void beginSensor() {
   sensorOk = true;  // proven by frames arriving: sensorFresh() goes false if they stop
 }
 
+#ifdef LASER_LOOPBACK
+// Stand-in laser: frames go out on TX five times a second and, through the jumper, back in on RX.
+// Sweeps 1-10 m over two minutes unless pinned with "sim <mm>".
+int32_t simMm = -1;  // -1 = sweep
+uint32_t lastSimMs = 0;
+void simLaser() {
+  uint32_t now = millis();
+  if (now - lastSimMs < 200) return;
+  lastSimMs = now;
+  uint32_t mm = simMm >= 0 ? (uint32_t)simMm : (uint32_t)(5500 - 4500 * cosf(now * 6.2832f / 120000.0f));
+  uint8_t frame[11];
+  sen0366::makeFrame(mm, frame);
+  Serial1.write(frame, sizeof(frame));
+}
+#endif
+
 void readSensor() {
+#ifdef LASER_LOOPBACK
+  simLaser();
+#endif
   sen0366::Reading r;
   while (Serial1.available()) {
     lastLaserByteMs = millis();
@@ -474,6 +496,13 @@ void console() {
       if (sensorOk) sensor.setROISize(cfg.roi, cfg.roi);
 #endif
     }
+#ifdef LASER_LOOPBACK
+    else if (cmd == "sim") {
+      simMm = arg == "sweep" ? -1 : max(0L, (long)arg.toInt());
+      Serial.printf("stand-in laser: %s\n", simMm < 0 ? "sweeping 1-10 m" : (String(simMm) + " mm").c_str());
+      continue;
+    }
+#endif
     else if (cmd == "motors") cfg.motors = constrain(arg.toInt(), 1, 2);
     else if (cmd == "duty") cfg.dutyPct = constrain(arg.toInt(), 10, 100);
     else if (cmd == "minduty") cfg.minDutyPct = constrain(arg.toInt(), 10, 100);

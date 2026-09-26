@@ -14,6 +14,25 @@ struct Reading {
   uint32_t mm;  // distance when ok
 };
 
+/** One continuous-mode frame for a distance, as the laser sends it (for the loopback stand-in and tests). */
+inline void makeFrame(uint32_t mm, uint8_t out[11]) {
+  if (mm > 999999) mm = 999999;
+  out[0] = 0x80;
+  out[1] = 0x06;
+  out[2] = 0x83;
+  uint32_t m = mm / 1000, frac = mm % 1000;
+  out[3] = '0' + m / 100 % 10;
+  out[4] = '0' + m / 10 % 10;
+  out[5] = '0' + m % 10;
+  out[6] = '.';
+  out[7] = '0' + frac / 100;
+  out[8] = '0' + frac / 10 % 10;
+  out[9] = '0' + frac % 10;
+  uint8_t sum = 0;
+  for (int i = 0; i < 10; i++) sum += out[i];
+  out[10] = (uint8_t)(~sum + 1);
+}
+
 /** Feed bytes one at a time; returns true when a whole checksummed frame has landed in `out`. */
 class Parser {
  public:
