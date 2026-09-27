@@ -169,7 +169,7 @@ list for the crew to call, and an alarm at the stop tolerance. Three layers keep
    to rehearse the full-size workflow.
 
 The paddle area becomes a MONITOR ONLY panel. When two neighbouring towers with live lasers are at the stop
-tolerance, the app shows **STOP: 3-4 are 6" apart** full-width, beeps and vibrates the phone every 3 s until
+tolerance, the app shows **STOP: 3-4 are 8" apart** full-width, beeps and vibrates the phone every 3 s until
 they're back inside. That is a prompt for the operator to stop the hoists, not a stop itself.
 
 ### Parts per tower, about $110-130
@@ -263,6 +263,30 @@ flashing, the long-range radio, the hub, the app's LINK, and how far the radio r
 
 When the SEN0366 comes, flash the tower with `monitor-xiao` instead (no stand-in), wire the laser (VCC 3.3 V,
 GND, laser TX to D7, laser RX to D6) and repeat step 5.
+
+### Stand-in sensor: Garmin LIDAR-Lite v3
+
+Micro Center carries it (SparkFun part SF14032, about $53). 40 m range, about ±2.5 cm (±1") per reading,
+invisible Class 1 beam. With the 4" / 8" tolerances that is accurate enough to monitor a lift, and the
+firmware averages its fast readings to take out most of the jitter.
+
+```
+pio run -e monitor-xiao-lidarlite -t upload
+```
+
+| LIDAR-Lite wire | XIAO |
+|---|---|
+| Red (5 V) | **5V** pin (the XIAO passes USB power through; needs a USB power bank or supply) |
+| Black (GND) | **GND** |
+| Blue (SDA) | **D4** |
+| Green (SCL) | **D5** |
+| Orange (power enable), yellow (mode) | leave unconnected |
+
+Garmin's manual calls for a **680 µF electrolytic capacitor** across 5 V and GND at the sensor (stripe side
+to GND); it draws current in pulses. It runs on 5 V: before connecting blue and green, power it up and check
+with a multimeter that blue and green sit at about 3.3 V to GND, not 5 V. If they read 5 V, put a small I2C
+level shifter between it and the XIAO. The beam is invisible, so aim it by the housing: square to the target
+plate, and check `info` on the console shows a sensible distance.
 
 ### Weatherproof box
 

@@ -99,5 +99,6 @@ export const niteharts: Rig = {
   towerHeightFt: ft(71, 4),
   maxTrimFt: ft(66, 9),
   bumpIn: 1,
-  tolerance: { warnIn: 3, stopIn: 6 },
+  // Watch at 4", stop at 8" between neighbouring towers (crew call, 9/2026).
+  tolerance: { warnIn: 4, stopIn: 8 },
 }

@@ -34,10 +34,10 @@ describe('analyzeLevel', () => {
     expect(warn.towerStatus[i]).toBe('warn')
     expect(warn.towerStatus[rig.towers.findIndex((t) => t.id === 'US3')]).toBe('warn')
     expect(warn.towerStatus[rig.towers.findIndex((t) => t.id === 'US1')]).toBe('ok')
-    h[i] -= 3
+    h[i] -= 4
     const stop = analyzeLevel(rig, h)
     expect(stop.status).toBe('stop')
-    expect(Math.abs(stop.worstPair!.diffIn)).toBe(7)
+    expect(Math.abs(stop.worstPair!.diffIn)).toBe(8)
   })
 
   it('corrections level the roof', () => {

@@ -14,6 +14,7 @@
 // Build options (platformio.ini envs):
 //   SENSOR_SEN0366  DFRobot SEN0366 red-dot laser on UART (50 m outdoors, +-1 mm) instead of the
 //                   VL53L1X: the full-size laser.
+//   SENSOR_LIDARLITE Garmin LIDAR-Lite v3 on I2C (40 m, about +-1") on the VL53L1X's pins.
 //   LASER_LOOPBACK  bench test before the laser arrives: the board sends itself SEN0366 frames on TX.
 //                   Jumper TX to RX (XIAO D6 to D7) and it reports a slowly sweeping height through the
 //                   real parser; pull the jumper and it reports NO LASER. Console: sim <mm> | sim sweep.
@@ -31,8 +32,10 @@
 #include "relay.h"
 #include "wire_format.h"
 
-#ifdef SENSOR_SEN0366
+#if defined(SENSOR_SEN0366)
 #include "sen0366.h"
+#elif defined(SENSOR_LIDARLITE)
+#include "lidarlite.h"
 #else
 #include <VL53L1X.h>
 #include <Wire.h>
@@ -56,7 +59,7 @@ constexpr float STALL_MIN_TRAVEL_IN = 0.04f;  // ~1 mm
 constexpr float GOTO_TOLERANCE_IN = 0.03f;
 constexpr float GOTO_SLOW_IN = 0.5f;  // start slowing this far from the target
 constexpr uint32_t GOTO_TIMEOUT_MS = 30000;
-#ifdef SENSOR_SEN0366
+#if defined(SENSOR_SEN0366) || defined(SENSOR_LIDARLITE)
 constexpr uint32_t SENSOR_TIMEOUT_MS = 1500;  // it reports a few times a second, slower in poor light
 #else
 constexpr uint32_t SENSOR_TIMEOUT_MS = 300;
@@ -79,9 +82,12 @@ struct Settings {
 } cfg;
 
 Preferences prefs;
-#ifdef SENSOR_SEN0366
+#if defined(SENSOR_SEN0366)
 sen0366::Parser laser;
 uint32_t lastLaserByteMs = 0;
+#elif defined(SENSOR_LIDARLITE)
+lidarlite::Reader lidar;
+uint32_t lastLidarTryMs = 0;
 #else
 VL53L1X sensor;
 #endif
@@ -214,7 +220,7 @@ void acceptReading(uint32_t mm) {
   lastGoodReadMs = millis();
 }
 
-#ifdef SENSOR_SEN0366
+#if defined(SENSOR_SEN0366)
 
 void startLaser() {
   Serial1.write(sen0366::CONTINUOUS, sizeof(sen0366::CONTINUOUS));
@@ -257,6 +263,31 @@ void readSensor() {
   }
   // Laser power-cycled or never heard the command: ask again.
   if (millis() - lastLaserByteMs > 2000) startLaser();
+}
+
+#elif defined(SENSOR_LIDARLITE)
+
+void beginSensor() {
+  Wire.begin(PIN_SDA, PIN_SCL);
+  Wire.setClock(100000);  // it rides a metre of cable on the sleeve
+  sensorOk = lidar.begin();
+}
+
+void readSensor() {
+  uint32_t now = millis();
+  // Not found at boot (unplugged, or powered after the board): keep looking once a second.
+  if (!sensorOk) {
+    if (now - lastLidarTryMs > 1000) {
+      lastLidarTryMs = now;
+      sensorOk = lidar.begin();
+    }
+    return;
+  }
+  uint32_t mm;
+  if (lidar.poll(mm, now)) {
+    rangeStatus = 0;
+    acceptReading(mm);
+  }
 }
 
 #else
@@ -496,8 +527,10 @@ void followHub() {
 void printInfo() {
   Serial.printf("selfriser tower fw %s\n", FW_VERSION);
   Serial.printf("  tower %u  net %u  channel %u  mac %s\n", cfg.tower, cfg.net, radio::channel(), WiFi.macAddress().c_str());
-#ifdef SENSOR_SEN0366
+#if defined(SENSOR_SEN0366)
   const char *laserName = "SEN0366";
+#elif defined(SENSOR_LIDARLITE)
+  const char *laserName = "LIDAR-Lite v3";
 #else
   const char *laserName = "VL53L1X";
 #endif
@@ -535,7 +568,7 @@ void console() {
     else if (cmd == "reverse") cfg.reversed = !cfg.reversed;
     else if (cmd == "roi") {
       cfg.roi = constrain(arg.toInt(), 4, 16);
-#ifndef SENSOR_SEN0366
+#if !defined(SENSOR_SEN0366) && !defined(SENSOR_LIDARLITE)
       if (sensorOk) sensor.setROISize(cfg.roi, cfg.roi);
 #endif
     }

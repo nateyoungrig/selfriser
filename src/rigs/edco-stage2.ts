@@ -88,5 +88,6 @@ export const edcoStage2: Rig = {
   towerHeightFt: 75,
   maxTrimFt: 68.5,
   bumpIn: 1,
-  tolerance: { warnIn: 3, stopIn: 6 },
+  // Watch at 4", stop at 8" between neighbouring towers (crew call, 9/2026).
+  tolerance: { warnIn: 4, stopIn: 8 },
 }

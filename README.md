@@ -64,7 +64,7 @@ firmware and a pretend hub for trying it without hardware: [`hardware/README.md`
   tops out at your stop tolerance.
 - **Arrows** at each tower run from the dashed average outline to the sleeve block.
 - **Glowing runs and sleeve blocks**: yellow when two adjacent towers differ by the watch tolerance
-  (default 3"), pulsing red at the stop tolerance (default 6"). That differential is what racks a
+  (default 4"), pulsing red at the stop tolerance (default 8"). That differential is what racks a
   sleeve block on its tower.
 - **TWEAK ×N** stretches the out-of-level so inches are visible on a 264 ft roof. Average height stays true.
 - Views: ISO, FRONT (from the audience), SIDE (from stage right), PLAN (upstage at top). Tap a view again to re-frame.
