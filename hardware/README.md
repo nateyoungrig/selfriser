@@ -237,7 +237,9 @@ flashing, the long-range radio, the hub, the app's LINK, and how far the radio r
    and the tower 1 card on the main screen has the green dot. **ZERO ALL** makes the current reading 0.
 6. **Failure check:** pull the jumper. Within a couple of seconds the card says **NO LASER**. Put it back.
 7. **Range walk:** carry the tower (on its power bank) away from the hub, ideally around a real site and up
-   against steel, and watch its row in LINK. Note where it drops out. That distance decides whether the
+   against steel, and watch its row in LINK. The **Signal** column is the share of the tower's reports
+   reaching the hub (it reports 5 times a second): green 80-100% is solid, yellow means you're near the
+   edge, red is about to drop. Note where it turns yellow and where it drops out. That distance decides whether the
    plain XIAO antennas are enough or you need the rubber-duck antennas or a better hub spot.
 8. **Current draw (optional):** a USB-C inline meter between the power bank and the tower tells you the real
    draw, and so how big a battery a show day needs. Add the laser's draw once it arrives.

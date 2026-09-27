@@ -4,6 +4,7 @@ import { displayHeights, effectiveRig, useStore } from '../store'
 import { formatDeltaCompact } from '../lib/units'
 import { alarmPair } from './interlock'
 import { armAlarm, soundAlarm } from './alarm'
+import { linkQuality, prune } from './signal'
 import type { Switch } from '../lib/sim'
 import { decode, encode, lineSplitter, type Command, type HubEvent, type HubStatus, type TowerState } from './protocol'
 
@@ -19,6 +20,8 @@ export interface LiveTower {
   q: number
   max: number
   mon: boolean
+  /** Share of expected reports arriving over the last few seconds, 0-100 (in the UI snapshot). */
+  sig?: number
   /** Date.now() of the last report. */
   at: number
 }
@@ -65,6 +68,9 @@ interface Transport {
 }
 let transport: Transport | null = null
 const reports = new Map<number, LiveTower>()
+/** Per tower number: when recent reports arrived, and when it was first heard this connection. */
+const arrivals = new Map<number, number[]>()
+const firstSeen = new Map<number, number>()
 let lastRunSent = 0
 
 export const hwLive = () => useHw.getState().status === 'live' && transport !== null
@@ -118,7 +124,12 @@ export function useMonitorMode(): boolean {
 
 function onEvent(e: HubEvent) {
   if (e.t === 'tel') {
-    reports.set(e.n, { h: e.h, mm: e.mm, s: e.s, d: e.d, q: e.q, max: e.max, mon: e.mon, at: Date.now() })
+    const now = Date.now()
+    reports.set(e.n, { h: e.h, mm: e.mm, s: e.s, d: e.d, q: e.q, max: e.max, mon: e.mon, at: now })
+    if (!firstSeen.has(e.n)) firstSeen.set(e.n, now)
+    const list = arrivals.get(e.n) ?? []
+    list.push(now)
+    arrivals.set(e.n, prune(list, now))
   } else if (e.t === 'hub') {
     useHw.setState({ hub: e })
   } else {
@@ -162,6 +173,8 @@ function checkAlarm(now: number) {
 function attached(t: Transport, via: 'usb' | 'wifi') {
   transport = t
   reports.clear()
+  arrivals.clear()
+  firstSeen.clear()
   useHw.setState({ status: 'live', via, error: null, hub: null, towers: {}, notice: null })
   send({ t: 'stop' })
   pushLimits()
@@ -172,7 +185,9 @@ function attached(t: Transport, via: 'usb' | 'wifi') {
   })
   pump = window.setInterval(() => {
     const now = Date.now()
-    useHw.setState({ towers: Object.fromEntries(reports) })
+    useHw.setState({
+      towers: Object.fromEntries([...reports].map(([n, r]) => [n, { ...r, sig: linkQuality(prune(arrivals.get(n) ?? [], now), now, firstSeen.get(n) ?? now) }])),
+    })
     const rig = activeRig()
     useStore.getState().setLive(rig.towers.map((_, i) => freshReport(i, now)?.h ?? null))
     checkAlarm(now)
@@ -186,6 +201,8 @@ function detached(error: string | null) {
   unsubscribe = null
   transport = null
   reports.clear()
+  arrivals.clear()
+  firstSeen.clear()
   useHw.setState({ status: 'off', via: null, error, hub: null, towers: {}, alarm: null })
 }
 

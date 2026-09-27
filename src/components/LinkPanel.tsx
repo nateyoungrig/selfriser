@@ -68,7 +68,7 @@ export function LinkPanel() {
           <h3>Towers</h3>
           <div className="scroll-x">
             <table className="tower-table">
-              <thead><tr><th>Tower</th><th>Controller</th><th>Height</th><th>Laser</th>{!monitor && <><th>Motor</th><th>Top limit</th></>}<th></th></tr></thead>
+              <thead><tr><th>Tower</th><th>Controller</th><th title="Share of the tower's reports reaching the hub over the last 5 s">Signal</th><th>Height</th><th>Laser</th>{!monitor && <><th>Motor</th><th>Top limit</th></>}<th></th></tr></thead>
               <tbody>
                 {rig.towers.map((t, i) => {
                   const r = towers[towerNumber(i)]
@@ -78,6 +78,7 @@ export function LinkPanel() {
                     <tr key={t.id} className={bad ? 'over' : ''}>
                       <td><span className="winch-num">{t.label}</span></td>
                       <td>{fresh ? `${STATE_TEXT[r.s]}${r.mon ? ' · monitor' : ''}` : <span className="dim">not heard from (set it to "tower {towerNumber(i)}")</span>}</td>
+                      <td>{r ? <b className={`sig ${(r.sig ?? 0) >= 80 ? 'good' : (r.sig ?? 0) >= 40 ? 'fair' : 'poor'}`}>{r.sig ?? 0}%</b> : <span className="dim">-</span>}</td>
                       <td><b>{fresh && r.s !== 'nosensor' ? formatCompact(Math.max(0, r.h), 16) : '-'}</b></td>
                       <td className="dim">{fresh ? `${r.mm} mm${r.q ? ` · status ${r.q}` : ''}` : ''}</td>
                       {!monitor && <>
