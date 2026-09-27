@@ -17,13 +17,16 @@ firmware and a pretend hub for trying it without hardware: [`hardware/README.md`
 
 ## Using it on a lift
 
+0. **Record it (real lifts only).** Settings → **RECORD DATA → RECORD THIS LIFT**; REC shows in the header.
+   Off (the default) is practice: nothing you do teaches the sim anything or gets kept.
 1. **Float and level.** Tap any tower, type `5'`, hit **SET ALL TO THIS**.
 2. **Run.** Hold **GO** in the app while you hold the real paddle. Every winch runs in its own switch
    direction at its own modeled speed, so you watch the heavy downstage/offstage towers fall behind.
 3. **Stop and measure.** Tap a tower, type the real number (`23'4 1/2`, `23 4.5`, `280.5"` all work),
    **NEXT ▶** to walk the towers. The render updates on every keystroke. Towers you haven't typed
    keep their sim estimate (italic). The next time you run, what's on screen becomes the new baseline
-   and the sim compares what it predicted with what you measured to learn a per-winch speed correction.
+   and, while recording, the sim compares what it predicted with what you measured to learn a per-winch
+   speed correction. Turn recording off when the lift is done.
 4. **Bump.** Each winch has a ▲ / ○ / ▼ switch. Tap ▲ or ▼ for one bump that way (1" by default,
    in Settings), hold it to run that winch alone. Pick a tower and the big paddle buttons do the same
    for that winch.
@@ -38,8 +41,10 @@ firmware and a pretend hub for trying it without hardware: [`hardware/README.md`
   truss (red, `LD +18%`), one riding low sheds it (blue). Tower columns in the 3D view take the same
   color.
 - **↶ / ↷** undo and redo anything, including a reset.
-- **RESET** puts the roof back on the deck, forgets learned speeds, sets every switch to ▲ and
-  re-frames the camera. Settings are kept.
+- **RESET** puts the roof back on the deck, sets every switch to ▲ and re-frames the camera. Settings
+  and learned speeds are kept; **FORGET LEARNED SPEEDS** under Record data clears those.
+- **Record data** (Settings) keeps each recorded lift: every stop with what the sim predicted and what
+  was measured, plus laser readings over time while towers are linked. **EXPORT** downloads one as JSON.
 
 | Keys | |
 |---|---|

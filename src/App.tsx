@@ -11,6 +11,7 @@ import { LevelPanel } from './components/LevelPanel'
 import { Hotkeys } from './components/Hotkeys'
 import { LinkPanel } from './components/LinkPanel'
 import { sendStop, useHw, useMonitorMode } from './hw/link'
+import { useRecorder } from './recorder'
 
 const Gear = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -29,6 +30,7 @@ export default function App() {
   const notice = useHw((s) => s.notice)
   const alarm = useHw((s) => s.alarm)
   const monitor = useMonitorMode()
+  const recording = useRecorder((s) => s.current !== null)
   // Re-render everything when the display precision changes; the formatters read it from the store.
   useStore(activeDenom)
 
@@ -43,9 +45,11 @@ export default function App() {
           ))}
         </div>
         <nav>
+          {/* Never recording by accident: this shows whenever RECORD DATA is on. */}
+          {recording && <button className="rec-chip" title="Recording this lift (Settings)" onClick={() => openSheet('settings')}><i />REC</button>}
           <button
             className="danger"
-            onClick={() => confirm(`Master reset: roof back on the deck, learned ${lift} speeds forgotten, all switches up, camera reset. Settings are kept. (Ctrl+Z brings the lift back.)`) && masterReset()}
+            onClick={() => confirm(`Master reset: roof back on the deck, all switches up, camera reset. Settings and learned ${lift} speeds are kept. (Ctrl+Z brings the lift back.)`) && masterReset()}
           >RESET</button>
           <button onClick={() => openSheet('level')}>BUMPS</button>
           {/* The model's link: a dot that goes green when a hub is connected, and a hard stop beside it. */}

@@ -5,6 +5,7 @@ import { formatDeltaCompact } from '../lib/units'
 import { alarmPair } from './interlock'
 import { armAlarm, soundAlarm } from './alarm'
 import { linkQuality, prune } from './signal'
+import { recordSample } from '../recorder'
 import type { Switch } from '../lib/sim'
 import { decode, encode, lineSplitter, type Command, type HubEvent, type HubStatus, type TowerState } from './protocol'
 
@@ -191,7 +192,9 @@ function attached(t: Transport, via: 'usb' | 'wifi') {
       towers: Object.fromEntries([...reports].map(([n, r]) => [n, { ...r, sig: linkQuality(prune(arrivals.get(n) ?? [], now), now, firstSeen.get(n) ?? now) }])),
     })
     const rig = activeRig()
-    useStore.getState().setLive(rig.towers.map((_, i) => freshReport(i, now)?.h ?? null))
+    const live = rig.towers.map((_, i) => freshReport(i, now)?.h ?? null)
+    useStore.getState().setLive(live)
+    recordSample(useStore.getState().rigId, live, now)
     checkAlarm(now)
   }, 100)
 }

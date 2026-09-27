@@ -7,6 +7,7 @@ import { setDisplayDenom } from './lib/units'
 import { towerLoads, type LoadOverrides } from './lib/loads'
 import { calibrate, runTravel, step, type SimModel, type Switch } from './lib/sim'
 import type { Direction } from './lib/winch'
+import { isRecording, recordStop } from './recorder'
 
 export interface LogEntry {
   id: string
@@ -218,7 +219,10 @@ export const useStore = create<State>()(
         }) as Partial<State>)
       }
 
-      /** Close out a stop: the heights on screen become the new baseline, and the sim learns from what was measured. */
+      /**
+       * Close out a stop: the heights on screen become the new baseline. With RECORD DATA on, the stop
+       * is kept and the sim learns from what was measured; with it off, nothing is learned.
+       */
       const committed = (session: Session, note: string, learn: boolean): Session => {
         const heightsIn = displayHeights(session)
         const ran = session.runSeconds > 0
@@ -232,6 +236,8 @@ export const useStore = create<State>()(
           dir: session.dir,
           note,
         }
+        const recording = isRecording()
+        if (recording) recordStop(get().rigId, entry)
         return {
           ...session,
           baselineIn: heightsIn,
@@ -241,7 +247,7 @@ export const useStore = create<State>()(
           dir: 0,
           soloRun: false,
           // Individual bumps say nothing about how the winches track each other on a master run.
-          calibration: learn && ran && !session.soloRun ? calibrate(session.calibration, session.baselineIn, session.predictedIn, session.enteredIn) : session.calibration,
+          calibration: recording && learn && ran && !session.soloRun ? calibrate(session.calibration, session.baselineIn, session.predictedIn, session.enteredIn) : session.calibration,
           log: [...session.log, entry].slice(-50),
         }
       }
@@ -289,9 +295,9 @@ export const useStore = create<State>()(
             return afterRun(s, r.heightsIn, r.seconds, dirs)
           })
         },
-        /** Back to a roof on the deck: heights, log, learned speeds, winch switches and camera. Setup is kept. */
+        /** Back to a roof on the deck: heights, log, winch switches and camera. Setup and learned speeds are kept. */
         masterReset: () => {
-          edit(null, (_, c) => freshSession(c.rig))
+          edit(null, (s, c) => ({ ...freshSession(c.rig), calibration: s.calibration }))
           const c = ctx()
           set((st) => ({
             winchSwitch: { ...st.winchSwitch, [c.rigId]: c.rig.towers.map(() => 1) },

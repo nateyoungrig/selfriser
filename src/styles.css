@@ -298,3 +298,12 @@ header nav button.stop-all { color: #fff; background: #7f1d1d; border-color: var
 .sig.fair { color: var(--warn); }
 .sig.poor { color: var(--stop); }
 .via { color: var(--warn); font-weight: 700; }
+
+/* Record data */
+header nav button.rec-chip { display: inline-flex; align-items: center; gap: 5px; color: #fff; background: #7f1d1d; border-color: var(--stop); font-weight: 800; }
+.rec-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--stop); box-shadow: 0 0 6px var(--stop); animation: throb 1.2s ease-in-out infinite; }
+.seg button.on.rec { background: var(--stop); border-color: var(--stop); color: #fff; }
+.rec-live { color: var(--stop); font-weight: 700; }
+button.inline { padding: 2px 8px; font-size: 10px; margin-left: 6px; }
+.rec-list { display: flex; flex-direction: column; gap: 6px; }
+.rec-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-size: 12px; }

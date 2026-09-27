@@ -3,6 +3,7 @@ import type { PowerSpec, WinchSpec } from '../rigs/types'
 import { towerLoads } from '../lib/loads'
 import { activeDenom, useActive, useStore } from '../store'
 import { NumberField } from './NumberField'
+import { RecordPanel } from './RecordPanel'
 
 type NumericWinchKey = Exclude<keyof WinchSpec, 'kind'>
 const WINCH_FIELDS: [NumericWinchKey, string, string][] = [
@@ -36,6 +37,8 @@ export function Settings() {
 
   return (
     <div className="panel settings">
+      <RecordPanel />
+
       {rigs.length > 1 && (
         <>
           <h3>System</h3>
