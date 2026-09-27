@@ -209,6 +209,23 @@ Mounting matters as much as the board:
 - **Test first:** walk one tower to the farthest point on site, up on the steel if you can, and watch its
   row in LINK before buying for every tower.
 
+### Relaying through towers
+
+A tower the hub can't hear directly still gets through if a neighbour can. Twice a second the hub's beacon
+says which towers it hears directly and which it doesn't. A tower that hears a missing neighbour, and is
+itself heard by the hub, repeats that neighbour's reports after a random few milliseconds; if another tower
+repeats the same report first, it stands down, so one hidden tower costs about one extra report, not five.
+Repeats are never repeated again (one hop), and the hub drops duplicate copies using each report's counter.
+ZERO ALL and the max-trim setting are passed on the same way, so they reach hidden towers too.
+
+When everything has line of sight nothing is relayed. LINK shows **via tower 4** in yellow on any tower that
+depends on a neighbour. The rules are in `firmware/include/relay.h`; `firmware/test/run.sh` runs their tests
+on a computer.
+
+To see it on the bench you need three boards: flash the third as `tower 2` too, then put the hub behind a
+wall or a car from one tower while the other tower can see both. `npm run fake-hub -- 12 8181 --monitor
+--hide 7` shows what it looks like in the app without hardware.
+
 If 2.4 GHz still won't reach, 915 MHz LoRa boards (Heltec WiFi LoRa 32, LilyGO T-Beam) get through steel
 and crowds far better; that would mean replacing `include/radio.h`, and the app wouldn't change.
 
@@ -308,6 +325,6 @@ reference. Hub ⇄ towers is packed structs over ESP-NOW broadcast, `firmware/in
 
 | hub → app | |
 |---|---|
-| `{"t":"tel","n":1,"h":12.345,"mm":456,"s":"run","d":1,"q":0,"max":30}` | per tower, 20 Hz moving / 5 Hz idle. `s`: idle, run, goto, limit, stall, nosensor. `"mon":1` from a monitor-only build |
+| `{"t":"tel","n":1,"h":12.345,"mm":456,"s":"run","d":1,"q":0,"max":30}` | per tower, 20 Hz moving / 5 Hz idle. `s`: idle, run, goto, limit, stall, nosensor. `"mon":1` from a monitor-only build, `"via":4` when tower 4 relayed it |
 | `{"t":"hub","fw":"0.1.0","net":1,"ch":1,"towers":[1,2,3,4]}` | once a second |
 | `{"t":"log","m":"..."}` | hub messages |

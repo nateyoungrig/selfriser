@@ -297,3 +297,4 @@ header nav button.stop-all { color: #fff; background: #7f1d1d; border-color: var
 .sig.good { color: var(--ok); }
 .sig.fair { color: var(--warn); }
 .sig.poor { color: var(--stop); }
+.via { color: var(--warn); font-weight: 700; }

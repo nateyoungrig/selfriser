@@ -20,6 +20,8 @@ export interface LiveTower {
   q: number
   max: number
   mon: boolean
+  /** 0 = heard directly; n = relayed by tower n. */
+  via: number
   /** Share of expected reports arriving over the last few seconds, 0-100 (in the UI snapshot). */
   sig?: number
   /** Date.now() of the last report. */
@@ -125,7 +127,7 @@ export function useMonitorMode(): boolean {
 function onEvent(e: HubEvent) {
   if (e.t === 'tel') {
     const now = Date.now()
-    reports.set(e.n, { h: e.h, mm: e.mm, s: e.s, d: e.d, q: e.q, max: e.max, mon: e.mon, at: now })
+    reports.set(e.n, { h: e.h, mm: e.mm, s: e.s, d: e.d, q: e.q, max: e.max, mon: e.mon, via: e.via, at: now })
     if (!firstSeen.has(e.n)) firstSeen.set(e.n, now)
     const list = arrivals.get(e.n) ?? []
     list.push(now)

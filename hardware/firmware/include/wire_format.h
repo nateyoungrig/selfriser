@@ -6,7 +6,7 @@
 namespace wire {
 
 constexpr uint8_t MAGIC = 'S';
-constexpr uint8_t VERSION = 2;  // 2: telemetry carries 32-bit mm and flags
+constexpr uint8_t VERSION = 3;  // 2: 32-bit mm and flags. 3: relaying (report counter, via, beacon masks)
 constexpr int MAX_TOWERS = 16;
 
 enum Type : uint8_t {
@@ -33,7 +33,8 @@ struct __attribute__((packed)) Header {
   uint8_t version;
   uint8_t net;  // keeps two models in one room from driving each other
   uint8_t type;
-  uint8_t seq;  // repeated sends of one GOTO / ZERO / CONFIG share a seq so towers act once
+  uint8_t seq;  // GOTO / ZERO / CONFIG: repeats share a seq so towers act once. TELEMETRY: the tower's
+                // own report counter, so the hub can drop relayed copies
 };
 
 struct __attribute__((packed)) Run {
@@ -65,6 +66,8 @@ struct __attribute__((packed)) Config {
 struct __attribute__((packed)) Beacon {
   Header h;
   uint8_t channel;
+  uint16_t direct;   // bit n-1: the hub hears tower n directly (include/relay.h)
+  uint16_t missing;  // bit n-1: it doesn't, so a neighbour should repeat tower n's reports
 };
 
 struct __attribute__((packed)) Telemetry {
@@ -77,6 +80,7 @@ struct __attribute__((packed)) Telemetry {
   uint32_t rawMm;       // last raw distance
   float maxIn;
   uint8_t flags;        // FLAG_*
+  uint8_t via;          // 0 = straight from the tower; n = repeated by tower n (one hop only)
 };
 
 constexpr uint8_t FLAG_MONITOR = 1;  // built MONITOR_ONLY: measures, never drives a motor

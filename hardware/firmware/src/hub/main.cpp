@@ -14,6 +14,7 @@
 
 #include "board.h"
 #include "radio.h"
+#include "relay.h"
 #include "wire_format.h"
 
 #ifdef HUB_WIFI_SSID
@@ -38,6 +39,8 @@ constexpr uint32_t BEACON_MS = 500;
 uint8_t seq = 0;
 uint32_t lastStatusMs = 0, lastBeaconMs = 0, lastActivityMs = 0;
 uint32_t towerSeenMs[wire::MAX_TOWERS + 1] = {0};
+relay::Dedupe dedupe;
+relay::DirectMap directMap;
 
 // Radio callbacks run on the Wi-Fi task: copy telemetry into a small queue and print from loop().
 constexpr int QUEUE = 32;
@@ -167,7 +170,10 @@ void flushTelemetry() {
     wire::Telemetry t = queue[qTail];
     qTail = (qTail + 1) % QUEUE;
     if (t.tower == 0 || t.tower > wire::MAX_TOWERS) continue;
-    towerSeenMs[t.tower] = millis();
+    uint32_t now = millis();
+    directMap.heard(t.tower, t.via, now);  // before dedupe: a late direct copy still proves the direct link
+    if (!dedupe.accept(t.tower, t.h.seq, now)) continue;
+    towerSeenMs[t.tower] = now;
     JsonDocument doc;
     doc["t"] = "tel";
     doc["n"] = t.tower;
@@ -178,6 +184,7 @@ void flushTelemetry() {
     doc["q"] = t.rangeStatus;
     doc["max"] = roundf(t.maxIn * 100) / 100;
     if (t.flags & wire::FLAG_MONITOR) doc["mon"] = 1;
+    if (t.via) doc["via"] = t.via;
     String out;
     serializeJson(doc, out);
     emit(out);
@@ -237,6 +244,8 @@ void loop() {
     wire::Beacon b = {};
     b.h = wire::header(HUB_NET, wire::BEACON);
     b.channel = radio::channel();
+    b.direct = directMap.direct(now);
+    b.missing = directMap.missing(now);
     radio::send(b);
   }
   if (now - lastStatusMs >= STATUS_MS) {

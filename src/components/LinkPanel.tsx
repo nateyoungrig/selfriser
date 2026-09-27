@@ -77,7 +77,10 @@ export function LinkPanel() {
                   return (
                     <tr key={t.id} className={bad ? 'over' : ''}>
                       <td><span className="winch-num">{t.label}</span></td>
-                      <td>{fresh ? `${STATE_TEXT[r.s]}${r.mon ? ' · monitor' : ''}` : <span className="dim">not heard from (set it to "tower {towerNumber(i)}")</span>}</td>
+                      <td>
+                        {fresh ? `${STATE_TEXT[r.s]}${r.mon ? ' · monitor' : ''}` : <span className="dim">not heard from (set it to "tower {towerNumber(i)}")</span>}
+                        {fresh && r.via > 0 && <span className="via" title="The hub can't hear this tower directly; a neighbour is repeating its reports"> · via tower {r.via}</span>}
+                      </td>
                       <td>{r ? <b className={`sig ${(r.sig ?? 0) >= 80 ? 'good' : (r.sig ?? 0) >= 40 ? 'fair' : 'poor'}`}>{r.sig ?? 0}%</b> : <span className="dim">-</span>}</td>
                       <td><b>{fresh && r.s !== 'nosensor' ? formatCompact(Math.max(0, r.h), 16) : '-'}</b></td>
                       <td className="dim">{fresh ? `${r.mm} mm${r.q ? ` · status ${r.q}` : ''}` : ''}</td>

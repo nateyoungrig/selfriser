@@ -36,6 +36,8 @@ export interface Telemetry {
   max: number
   /** Built monitor only: it measures and reports, and has no motor outputs. */
   mon: boolean
+  /** 0 = heard straight from the tower; n = repeated to the hub by tower n. */
+  via: number
 }
 
 export interface HubStatus {
@@ -72,7 +74,7 @@ export function decode(line: string): HubEvent | null {
     if (!num(v.n) || v.n < 1 || !num(v.h)) return null
     const s = TOWER_STATES.includes(v.s as TowerState) ? (v.s as TowerState) : 'idle'
     const d = v.d === 1 || v.d === -1 ? v.d : 0
-    return { t: 'tel', n: v.n, h: v.h, mm: num(v.mm) ? v.mm : 0, s, d, q: num(v.q) ? v.q : 0, max: num(v.max) ? v.max : 0, mon: v.mon === 1 || v.mon === true }
+    return { t: 'tel', n: v.n, h: v.h, mm: num(v.mm) ? v.mm : 0, s, d, q: num(v.q) ? v.q : 0, max: num(v.max) ? v.max : 0, mon: v.mon === 1 || v.mon === true, via: num(v.via) && v.via > 0 ? v.via : 0 }
   }
   if (v.t === 'hub') {
     return {

@@ -61,6 +61,8 @@ inline bool begin(Handler onPacket, uint8_t ch) {
   return esp_now_add_peer(&peer) == ESP_OK;
 }
 
+inline void sendRaw(const uint8_t *bytes, int len) { esp_now_send(BROADCAST, bytes, len); }
+
 template <typename T>
 inline void send(const T &msg) {
   esp_now_send(BROADCAST, reinterpret_cast<const uint8_t *>(&msg), sizeof(T));

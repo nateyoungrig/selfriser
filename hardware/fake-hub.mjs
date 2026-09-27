@@ -5,6 +5,7 @@
 //   node hardware/fake-hub.mjs                       ws://localhost:8181, 4 model towers
 //   node hardware/fake-hub.mjs 12 8181               12 towers
 //   node hardware/fake-hub.mjs 12 8181 --monitor     12 full-size monitor-only towers (EDCO)
+//   ... --hide 7                                     tower 7 out of the hub's sight, relayed by a neighbour
 //
 // Then `npm run dev`, open the app over http, LINK -> CONNECT WI-FI HUB with ws://localhost:8181.
 // Model towers run at their own speeds (heavier corners are slower), with laser noise, the 400 ms
@@ -15,8 +16,10 @@
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 
-const args = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+const args = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--hide')
 const monitor = process.argv.includes('--monitor')
+const hideAt = process.argv.indexOf('--hide')
+const hidden = hideAt > 0 ? Number(process.argv[hideAt + 1]) : 0
 const count = Number(args[0] ?? 4)
 const port = Number(args[1] ?? 8181)
 
@@ -147,7 +150,8 @@ setInterval(() => {
       const noisy = t.h + (Math.random() - 0.5) * 0.04
       // Monitor firmware never reports a motor: it doesn't know one is there.
       const tel = { t: 'tel', n: t.n, h: Math.round(noisy * 1000) / 1000, mm: Math.round(t.zeroMm + noisy * 25.4), s: monitor ? 'idle' : t.state, d: monitor ? 0 : t.motor, q: 0, max: t.maxIn }
-      emit(monitor ? { ...tel, mon: 1 } : tel)
+      const relayed = t.n === hidden ? { via: (t.n % count) + 1 } : {}
+      emit({ ...tel, ...(monitor ? { mon: 1 } : {}), ...relayed })
     }
   }
 }, 20)

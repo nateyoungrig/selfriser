@@ -8,16 +8,21 @@ describe('hub protocol', () => {
   })
 
   it('decodes telemetry as the hub prints it', () => {
-    expect(decode('{"t":"tel","n":3,"h":12.345,"mm":456,"s":"stall","d":1,"q":0,"max":30}')).toEqual({ t: 'tel', n: 3, h: 12.345, mm: 456, s: 'stall', d: 1, q: 0, max: 30, mon: false })
+    expect(decode('{"t":"tel","n":3,"h":12.345,"mm":456,"s":"stall","d":1,"q":0,"max":30}')).toEqual({ t: 'tel', n: 3, h: 12.345, mm: 456, s: 'stall', d: 1, q: 0, max: 30, mon: false, via: 0 })
   })
 
   it('tolerates unknown states and missing fields', () => {
-    expect(decode('{"t":"tel","n":1,"h":0}')).toEqual({ t: 'tel', n: 1, h: 0, mm: 0, s: 'idle', d: 0, q: 0, max: 0, mon: false })
+    expect(decode('{"t":"tel","n":1,"h":0}')).toEqual({ t: 'tel', n: 1, h: 0, mm: 0, s: 'idle', d: 0, q: 0, max: 0, mon: false, via: 0 })
     expect(decode('{"t":"tel","n":1,"h":1,"s":"dancing","d":7}')).toMatchObject({ s: 'idle', d: 0 })
   })
 
   it('flags monitor-only towers', () => {
     expect(decode('{"t":"tel","n":2,"h":240.5,"mm":6200,"s":"idle","d":0,"q":0,"max":792,"mon":1}')).toMatchObject({ n: 2, mon: true })
+  })
+
+  it('says which tower relayed a report', () => {
+    expect(decode('{"t":"tel","n":7,"h":100,"via":4}')).toMatchObject({ n: 7, via: 4 })
+    expect(decode('{"t":"tel","n":7,"h":100}')).toMatchObject({ via: 0 })
   })
 
   it('rejects boot noise and malformed reports', () => {

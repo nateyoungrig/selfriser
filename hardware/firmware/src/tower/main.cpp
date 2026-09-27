@@ -28,6 +28,7 @@
 
 #include "board.h"
 #include "radio.h"
+#include "relay.h"
 #include "wire_format.h"
 
 #ifdef SENSOR_SEN0366
@@ -109,7 +110,13 @@ float stallRefIn = 0;
 uint32_t stallRefMs = 0;
 uint8_t lastState = wire::IDLE;
 
-uint32_t lastHubMs = 0;
+uint32_t lastHubMs = 0;  // last packet from the hub itself
+uint32_t lastNetMs = 0;  // last packet from anyone on our net: hub, or a neighbour on the right channel
+relay::Relayer relayer;
+// Packets arrive on the Wi-Fi task and repeats go out from loop(): the relay queue is shared.
+portMUX_TYPE relayLock = portMUX_INITIALIZER_UNLOCKED;
+uint8_t telSeq = 0;
+uint8_t relayedZeroSeq = 0, relayedConfigSeq = 0;
 uint32_t lastHopMs = 0;
 uint32_t lastTelemetryMs = 0;
 uint8_t lastSeqGoto = 0, lastSeqZero = 0, lastSeqConfig = 0;
@@ -359,10 +366,39 @@ uint8_t control() {
 // ---------------------------------------------------------------------------------------------
 // Radio
 
+/** A neighbour's report: repeat it if the hub can't hear that neighbour, or stand down if someone did. */
+void onNeighbour(const uint8_t *data, int len) {
+  if (len < (int)sizeof(wire::Telemetry)) return;
+  const wire::Telemetry *t = reinterpret_cast<const wire::Telemetry *>(data);
+  wire::Telemetry copy = *t;
+  copy.via = cfg.tower;
+  uint32_t rnd = esp_random();
+  portENTER_CRITICAL(&relayLock);
+  if (t->via) relayer.heardRelay(t->tower, t->h.seq);
+  else if (relayer.shouldRelay(cfg.tower, t->tower, millis()))
+    relayer.schedule(t->tower, t->h.seq, reinterpret_cast<const uint8_t *>(&copy), sizeof(copy), millis(), rnd);
+  portEXIT_CRITICAL(&relayLock);
+}
+
+/** ZERO / CONFIG from the hub: pass each one on once, for a tower that can't hear the hub. */
+void relayDownlink(const uint8_t *data, int len, uint8_t &lastRelayed) {
+  const wire::Header *h = reinterpret_cast<const wire::Header *>(data);
+  if (h->seq == lastRelayed || !cfg.tower) return;
+  lastRelayed = h->seq;
+  uint32_t rnd = esp_random();
+  portENTER_CRITICAL(&relayLock);
+  relayer.schedule(100 + h->type, h->seq, data, len, millis(), rnd);  // its own slot per kind, clear of tower numbers
+  portEXIT_CRITICAL(&relayLock);
+}
+
 void onPacket(const uint8_t *data, int len) {
   if (!wire::valid(data, len, cfg.net)) return;
   const wire::Header *h = reinterpret_cast<const wire::Header *>(data);
-  if (h->type == wire::TELEMETRY) return;  // another tower
+  lastNetMs = millis();  // someone on our channel: no need to go looking for the hub
+  if (h->type == wire::TELEMETRY) {
+    onNeighbour(data, len);
+    return;
+  }
   lastHubMs = millis();
   // A monitor tower has nothing to run: it only listens for zero, config and the hub's channel.
   if (MONITOR && (h->type == wire::RUN || h->type == wire::STOP || h->type == wire::GOTO)) return;
@@ -394,6 +430,7 @@ void onPacket(const uint8_t *data, int len) {
     }
     case wire::ZERO: {
       if (len < (int)sizeof(wire::Zero)) return;
+      relayDownlink(data, len, relayedZeroSeq);
       const wire::Zero *z = reinterpret_cast<const wire::Zero *>(data);
       if ((z->tower && z->tower != cfg.tower) || h->seq == lastSeqZero) return;
       lastSeqZero = h->seq;
@@ -403,6 +440,7 @@ void onPacket(const uint8_t *data, int len) {
     }
     case wire::CONFIG: {
       if (len < (int)sizeof(wire::Config)) return;
+      relayDownlink(data, len, relayedConfigSeq);
       const wire::Config *c = reinterpret_cast<const wire::Config *>(data);
       if ((c->tower && c->tower != cfg.tower) || h->seq == lastSeqConfig) return;
       lastSeqConfig = h->seq;
@@ -414,7 +452,11 @@ void onPacket(const uint8_t *data, int len) {
     }
     case wire::BEACON: {
       if (len < (int)sizeof(wire::Beacon)) return;
-      uint8_t ch = reinterpret_cast<const wire::Beacon *>(data)->channel;
+      const wire::Beacon *b = reinterpret_cast<const wire::Beacon *>(data);
+      portENTER_CRITICAL(&relayLock);
+      relayer.onBeacon(b->missing, b->direct, millis());
+      portEXIT_CRITICAL(&relayLock);
+      uint8_t ch = b->channel;
       if (ch && ch != cfg.channel) {
         cfg.channel = ch;
         saveSettings();
@@ -426,7 +468,7 @@ void onPacket(const uint8_t *data, int len) {
 
 void sendTelemetry(uint8_t state) {
   wire::Telemetry t = {};
-  t.h = wire::header(cfg.net, wire::TELEMETRY);
+  t.h = wire::header(cfg.net, wire::TELEMETRY, ++telSeq);
   t.tower = cfg.tower;
   t.state = state;
   t.dir = motorDir;
@@ -441,7 +483,8 @@ void sendTelemetry(uint8_t state) {
 /** Lost the hub (it may have joined Wi-Fi on another channel): walk the channels until it shows up. */
 void followHub() {
   uint32_t now = millis();
-  if (now - lastHubMs < HUB_LOST_MS || now - lastHopMs < HOP_MS) return;
+  // Neighbours count: a tower that only reaches the hub through a relay is still on the right channel.
+  if (now - lastNetMs < HUB_LOST_MS || now - lastHopMs < HOP_MS) return;
   lastHopMs = now;
   uint8_t next = radio::channel() % 13 + 1;
   radio::setChannel(next);
@@ -560,6 +603,13 @@ void loop() {
   uint8_t state = control();
   followHub();
 
+  // Repeats whose random wait is over.
+  uint8_t repeat[relay::MAX_BYTES];
+  portENTER_CRITICAL(&relayLock);
+  int n = relayer.due(millis(), repeat);
+  portEXIT_CRITICAL(&relayLock);
+  if (n) radio::sendRaw(repeat, n);
+
   uint32_t now = millis();
   bool changed = state != lastState;
   lastState = state;
@@ -569,7 +619,7 @@ void loop() {
   }
 
   // LED: solid while moving, slow blink linked, fast blink hunting for the hub or unassigned.
-  bool linked = now - lastHubMs < HUB_LOST_MS;
+  bool linked = now - lastNetMs < HUB_LOST_MS;
   bool on = motorDir ? true : (cfg.tower && linked) ? (now / 1000) % 2 : (now / 150) % 2;
   led(on);
 }
