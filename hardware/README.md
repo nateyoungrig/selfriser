@@ -3,11 +3,11 @@
 A tabletop self-rising roof: a wooden frame on four legs, each corner lifted by a small worm-gear
 motor spooling line over a pulley at the top of its leg. A laser on every sleeve measures height, and
 each tower has its own controller. One hub on the laptop or phone's USB relays for all of them, so the
-app's **MODEL** tab drives the real thing:
+app's **Lab** drives the real thing (Menu → Lab, with **Scale model** picked as the stage):
 
 - **GO** and the ▲ / OFF / ▼ switches run the real motors, each at whatever speed it really turns.
-- A tap on a switch **bumps** that tower ⅛" (Settings), closed-loop on its own laser.
-- **BUMPS → RUN THESE ON THE MODEL** sends every tower to its level height at once.
+- A tap on a switch **bumps** that tower ⅛" (Sim settings), closed-loop on its own laser.
+- **BUMP LIST → RUN THESE ON THE MODEL** sends every tower to its level height at once.
 - The lasers fill in the heights (green dot after each height), so the contour plot, the worst pair and
   the load shift you see are what the model is actually doing.
 
@@ -42,7 +42,7 @@ Once for the model:
 | One more ESP32-C3 SuperMini | The hub. Needs no other parts. |
 | USB-C cable (+ OTG adapter for an Android phone) | Hub to the device running the app. |
 | 5 V 3 A supply | USB-C power bank or wall adapter, to a 5 V / GND bus run past every tower. Motors draw about 0.25 A each. |
-| Frame | 1×2 pine or ¾" square dowel. The rig file assumes leg centers 24" × 18", 36" legs, 30" max trim. |
+| Frame | 1×2 pine or ¾" square dowel. The scale model's stage design assumes leg centers 24" × 18", 36" legs, 30" max trim. |
 
 ## Mechanics
 
@@ -66,7 +66,7 @@ get out of level, just like a sleeve block racking on a real tower.
 
 - **Line:** from the spool, up over the head pulley, down to the eye on the sleeve (one part of line). For
   two parts like the EDCO pulley winches, dead-end the line at the top, run it down around a pulley on the
-  sleeve and back up; set *Parts of line* to 2 in Settings.
+  sleeve and back up; set *Parts of line* to 2 in the Lab's Sim settings.
 - **Laser:** looking down at a flat, matte, light-coloured target (paper on the base plate is ideal). It needs
   at least 4 cm to the target with the frame on the deck. Distance grows as the roof rises, like a laser on
   a real roof looking at the ground. If you'd rather mount it at the top of the leg looking down at the
@@ -120,7 +120,7 @@ the app also sends its max trim on connect), `roi 4-16` (laser cone, narrower if
 ## Using it
 
 1. Power the model, plug the hub into the laptop or Android phone.
-2. In Chrome or Edge, open the app, pick the **MODEL** tab, **LINK → CONNECT USB HUB**, choose the hub's port.
+2. In Chrome or Edge, open the app, pick **Scale model** in the stage picker, Menu → **Lab**, then the lasers pill → **CONNECT USB HUB**, choose the hub's port.
    Each tower row should say *ready* with a laser reading.
 3. Frame sitting on the deck: **ZERO ALL**.
 4. Hold **GO**. Watch the slow corners fall behind; the run stops itself (the *interlock*) if two neighbours
@@ -139,17 +139,17 @@ SELFRISER_SSID=myWifi SELFRISER_PASS=secret pio run -e hub-wifi -t upload
 The hub joins that network and serves the same JSON on `ws://selfriser-hub.local:81` (the towers follow it
 to the router's channel on their own). Browsers only let an **http** page open `ws://`, so run the app from
 a laptop on the same Wi-Fi with `npm run dev` and open `http://<laptop>:5173` on the phone, then
-**LINK → CONNECT WI-FI HUB** (use the hub's IP from the laptop's USB console if `.local` doesn't resolve).
+**lasers pill → CONNECT WI-FI HUB** (use the hub's IP from the laptop's USB console if `.local` doesn't resolve).
 
 ### No hardware yet
 
 ```
 npm run fake-hub          # 4 pretend towers on ws://localhost:8181
 npm run dev
-npm run fake-hub -- 12 8181 --monitor   # or 12 full-size monitor-only towers for the EDCO tab
+npm run fake-hub -- 12 8181 --monitor   # or 12 full-size monitor-only towers for EDC Orlando Stage 2
 ```
 
-Open `http://localhost:5173`, **MODEL → LINK → CONNECT WI-FI HUB** with `ws://localhost:8181`. The pretend
+Open `http://localhost:5173`, pick **Scale model**, Menu → **Lab**, lasers pill → **CONNECT WI-FI HUB** with `ws://localhost:8181`. The pretend
 towers run at slightly different speeds, with laser noise, the deadman, soft limits and GOTO, like the
 firmware. With `--monitor` they ignore the app and a pretend crew runs a 16 fpm lift, stopping every 20 s to
 bump the high towers back.
@@ -162,13 +162,13 @@ list for the crew to call, and an alarm at the stop tolerance. Three layers keep
 
 1. **Firmware:** the `monitor` build has no motor outputs at all. The motor pins are never set up, and
    RUN / GOTO / STOP from the hub are ignored. Each tower tells the app it is monitor-only.
-2. **Rig:** only the scale model is allowed to drive motors (`hardwareControl` in its rig file). On EDCO,
-   Zedd's Dead and Niteharts a linked hub is always monitor only.
-3. **App:** in monitor mode GO, the switches' bumps and the header STOP are gone or refuse with a notice, and
-   no run or goto command leaves the app. The model has a **DRIVE THE MODEL / MONITOR ONLY** switch in LINK
-   to rehearse the full-size workflow.
+2. **Stage design:** only a design marked as a bench model (the scale model) may drive motors, and only in the
+   Lab. A full-size stage, or anything on the field screen, is always monitor only.
+3. **App:** the field screen has no motion controls at all, and no run or goto command leaves the app unless
+   the Lab, a bench-model design and the link all allow it. The model has a **DRIVE THE MODEL / MONITOR ONLY**
+   switch on the Tower lasers page (in the Lab) to rehearse the full-size workflow.
 
-The paddle area becomes a MONITOR ONLY panel. When two neighbouring towers with live lasers are at the stop
+When two neighbouring towers with live lasers are at the stop
 tolerance, the app shows **STOP: 3-4 are 8" apart** full-width, beeps and vibrates the phone every 3 s until
 they're back inside. That is a prompt for the operator to stop the hoists, not a stop itself.
 
@@ -207,7 +207,7 @@ Mounting matters as much as the board:
 - **Clear of the steel,** on the side of the tower that faces the hub.
 - **Hub up high** with a clear view of the towers, not under the roof. It can sit on a USB extension.
 - **Test first:** walk one tower to the farthest point on site, up on the steel if you can, and watch its
-  row in LINK before buying for every tower.
+  row on the Tower lasers page before buying for every tower.
 
 ### Relaying through towers
 
@@ -218,7 +218,7 @@ repeats the same report first, it stands down, so one hidden tower costs about o
 Repeats are never repeated again (one hop), and the hub drops duplicate copies using each report's counter.
 ZERO ALL and the max-trim setting are passed on the same way, so they reach hidden towers too.
 
-When everything has line of sight nothing is relayed. LINK shows **via tower 4** in yellow on any tower that
+When everything has line of sight nothing is relayed. Tower lasers shows **via tower 4** in yellow on any tower that
 depends on a neighbour. The rules are in `firmware/include/relay.h`; `firmware/test/run.sh` runs their tests
 on a computer.
 
@@ -229,14 +229,14 @@ wall or a car from one tower while the other tower can see both. `npm run fake-h
 If 2.4 GHz still won't reach, 915 MHz LoRa boards (Heltec WiFi LoRa 32, LilyGO T-Beam) get through steel
 and crowds far better; that would mean replacing `include/radio.h`, and the app wouldn't change.
 
-Set the tower number the same way (`tower 7`). With the roof on the deck, **ZERO ALL** in LINK. The
+Set the tower number the same way (`tower 7`). With the roof on the deck, **ZERO ALL** on the Tower lasers page. The
 SEN0366 reports a few times a second, which at 16 fpm is a few inches of travel between readings; fine to
 watch, and the reason this is not a control loop.
 
 ### Before the laser arrives: bench test with two XIAOs
 
 Everything but the laser can be proven with two XIAO ESP32C3s, antennas, a jumper wire and a power bank:
-flashing, the long-range radio, the hub, the app's LINK, and how far the radio reaches on site.
+flashing, the long-range radio, the hub, the app's Tower lasers page, and how far the radio reaches on site.
 
 1. **Tools, once:** [VS Code](https://code.visualstudio.com/) with the PlatformIO extension, [Node.js](https://nodejs.org/)
    LTS, and this repo on the `claude/robotic-winch-scale-model-vifz9h` branch. Snap an antenna onto each XIAO
@@ -249,12 +249,12 @@ flashing, the long-range radio, the hub, the app's LINK, and how far the radio r
    **reading**, with a distance that sweeps between 1 m and 10 m every two minutes (`sim 3000` pins it at
    3 m, `sim sweep` goes back). Those frames go through the same parser the SEN0366's will.
 5. **App:** in the repo, `npm install` then `npm run dev`, and open `http://localhost:5173` in **Chrome or
-   Edge**. Plug the hub into the computer and the tower into a power bank. Pick the **EDCO** tab (monitor
-   only), **LINK → CONNECT USB HUB**, pick the hub's port. Tower 1 shows *ready · monitor* with a live height,
+   Edge**. Plug the hub into the computer and the tower into a power bank. Pick **EDC Orlando - Stage 2** in the stage
+   picker (any full-size stage is monitor only), lasers pill → **CONNECT USB HUB**, pick the hub's port. Tower 1 shows *ready · monitor* with a live height,
    and the tower 1 card on the main screen has the green dot. **ZERO ALL** makes the current reading 0.
 6. **Failure check:** pull the jumper. Within a couple of seconds the card says **NO LASER**. Put it back.
 7. **Range walk:** carry the tower (on its power bank) away from the hub, ideally around a real site and up
-   against steel, and watch its row in LINK. The **Signal** column is the share of the tower's reports
+   against steel, and watch its row on the Tower lasers page. The **Signal** column is the share of the tower's reports
    reaching the hub (it reports 5 times a second): green 80-100% is solid, yellow means you're near the
    edge, red is about to drop. Note where it turns yellow and where it drops out. That distance decides whether the
    plain XIAO antennas are enough or you need the rubber-duck antennas or a better hub spot.
@@ -322,7 +322,7 @@ plate, and check `info` on the console shows a sensible distance.
 - **On the sleeve block:** stainless hose clamps, U-bolts or a strut clamp onto the steel, antenna on the side
   of the tower facing the hub. **It hangs over people:** a positive mechanical attachment plus a secondary
   safety cable, like anything else rigged overhead. Never magnets or zip ties alone.
-- **Build one first.** Take it to a site or a big yard and check in LINK that the readings are steady and
+- **Build one first.** Take it to a site or a big yard and check on the Tower lasers page that the readings are steady and
   the tower stays live at your farthest distance, then build the rest.
 
 ## Safety rules in the tower firmware

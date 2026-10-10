@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scaleModel as rig } from '../rigs/scale-model'
+import { scaleModel as rig } from '../model/examples/scale-model'
 import { alarmPair, interlockTrip } from './interlock'
 
 // Towers 1-2 downstage, 3-4 upstage; neighbours 1-2, 3-4, 1-3, 2-4. Stop tolerance 1/2".

@@ -1,4 +1,4 @@
-import type { PowerSpec, WinchSpec } from '../rigs/types'
+import type { PowerSpec, WinchSpec } from '../model/types'
 
 export type Direction = 1 | -1
 

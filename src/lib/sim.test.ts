@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { edcoStage2 as rig } from '../rigs/edco-stage2'
+import { edcoStage2 as rig } from '../model/examples/edco-stage2'
 import { analyzeLevel } from './level'
 import { towerLoads } from './loads'
-import { allSwitches, calibrate, forecast, runTravel, step, type SimModel, type Switch } from './sim'
+import { allSwitches, calibrate, forecast, learnFromSamples, runTravel, step, type SimModel, type Switch } from './sim'
 import { drumLayer, winchSpeed, type WinchState } from './winch'
 
 const base: WinchState = { towerLoadLb: 12000, heightIn: 60, feederFt: 100, ropeOnDrumAtZeroFt: 15, partsOfLine: 2, motors: 1, calibration: 1 }
@@ -118,5 +118,29 @@ describe('sim', () => {
     expect(calibrate(cal, level, level.map((v) => v + 5), level.map((v) => v + 6))).toBe(cal)
     const lone = level.map((v, i) => (i === 0 ? v + 50 : null))
     expect(calibrate(cal, level, level.map((v) => v + 48), lone)).toBe(cal)
+  })
+})
+
+describe('learnFromSamples', () => {
+  const staticLb = towerLoads(rig).towerLb
+  const model: SimModel = { rig, staticLb, calibration: rig.towers.map(() => 1) }
+
+  it('learns which towers really run fast or slow from a recorded run', () => {
+    // A pretend real lift: the model's own speeds, with tower 0 really 6% quick and tower 1 4% slow.
+    const truth = rig.towers.map((_, i) => (i === 0 ? 1.06 : i === 1 ? 0.96 : 1))
+    const real: SimModel = { ...model, calibration: truth }
+    let h = rig.towers.map(() => 0)
+    const samples: number[][] = [h]
+    for (let k = 0; k < 120; k++) samples.push((h = step(real, h, 1, 1)))
+    const learned = learnFromSamples(model, samples)!
+    const norm = truth.reduce((s, v) => s + v, 0) / truth.length
+    learned.forEach((c, i) => expect(c).toBeCloseTo(truth[i] / norm, 2))
+  })
+
+  it('ignores bumps, idle time and towers without a reading', () => {
+    const idle = rig.towers.map(() => 50)
+    const bump = idle.map((v, i) => (i === 3 ? v + 2 : v))
+    const gap = idle.map((v, i) => (i === 5 ? null : v + 30))
+    expect(learnFromSamples(model, [idle, idle, bump, idle, gap])).toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-import type { Rig } from '../rigs/types'
+import type { Rig } from '../model/types'
 
 export type Status = 'ok' | 'warn' | 'stop'
 
@@ -58,31 +58,41 @@ export function fitPlane(points: { x: number; y: number; z: number }[]): { c0: n
   return { c0: mz - cx * mx - cy * my, cx, cy }
 }
 
-export function analyzeLevel(rig: Rig, heightsIn: number[], tol = rig.tolerance): LevelReport {
+/**
+ * Level picture for the heights on screen. known marks towers that have a height at all (a laser
+ * reading or a tape); the rest sit at the average, out of every pair, so one missing laser never
+ * reads as a tower on the deck.
+ */
+export function analyzeLevel(rig: Rig, heightsIn: number[], tol = rig.tolerance, known?: boolean[]): LevelReport {
   const n = rig.towers.length
-  const meanIn = heightsIn.reduce((s, h) => s + h, 0) / n
-  const minIn = Math.min(...heightsIn)
-  const maxIn = Math.max(...heightsIn)
-  const plane = fitPlane(rig.towers.map((t, i) => ({ x: t.x, y: t.y, z: heightsIn[i] })))
+  const has = (i: number) => !known || known[i]
+  const idx = rig.towers.map((_, i) => i).filter(has)
+  const vals = idx.map((i) => heightsIn[i])
+  const meanIn = vals.length ? vals.reduce((s, h) => s + h, 0) / vals.length : 0
+  const minIn = vals.length ? Math.min(...vals) : 0
+  const maxIn = vals.length ? Math.max(...vals) : 0
+  const plane = idx.length ? fitPlane(idx.map((i) => ({ x: rig.towers[i].x, y: rig.towers[i].y, z: heightsIn[i] }))) : { c0: 0, cx: 0, cy: 0 }
   const index = new Map(rig.towers.map((t, i) => [t.id, i]))
 
   const towerStatus: Status[] = Array(n).fill('ok')
-  const pairs = rig.adjacency.map(([a, b]): PairDiff => {
-    const ia = index.get(a)!, ib = index.get(b)!
+  const pairs: PairDiff[] = []
+  for (const [a, b] of rig.adjacency) {
+    const ia = index.get(a), ib = index.get(b)
+    if (ia === undefined || ib === undefined || !has(ia) || !has(ib)) continue
     const ta = rig.towers[ia], tb = rig.towers[ib]
     const diffIn = heightsIn[ib] - heightsIn[ia]
     const status = statusFor(Math.abs(diffIn), tol)
     towerStatus[ia] = worse(towerStatus[ia], status)
     towerStatus[ib] = worse(towerStatus[ib], status)
-    return { a, b, diffIn, spanFt: Math.hypot(tb.x - ta.x, tb.y - ta.y), status }
-  })
+    pairs.push({ a, b, diffIn, spanFt: Math.hypot(tb.x - ta.x, tb.y - ta.y), status })
+  }
   const worstPair = pairs.reduce<PairDiff | null>((w, p) => (!w || Math.abs(p.diffIn) > Math.abs(w.diffIn) ? p : w), null)
 
   return {
     meanIn, minIn, maxIn,
     spreadIn: maxIn - minIn,
-    devIn: heightsIn.map((h) => h - meanIn),
-    planeDevIn: rig.towers.map((t, i) => heightsIn[i] - (plane.c0 + plane.cx * t.x + plane.cy * t.y)),
+    devIn: heightsIn.map((h, i) => (has(i) ? h - meanIn : 0)),
+    planeDevIn: rig.towers.map((t, i) => (has(i) ? heightsIn[i] - (plane.c0 + plane.cx * t.x + plane.cy * t.y) : 0)),
     planeSlope: { x: plane.cx, y: plane.cy },
     pairs, worstPair, towerStatus,
     status: towerStatus.reduce<Status>(worse, 'ok'),
@@ -91,15 +101,17 @@ export function analyzeLevel(rig: Rig, heightsIn: number[], tol = rig.tolerance)
 
 export type LevelTarget = 'median' | 'high' | 'mean' | 'low'
 
-/** Inches each tower needs to travel (+up / -down) to bring the roof level at the chosen target. */
-export function corrections(heightsIn: number[], target: LevelTarget): number[] {
-  const sorted = [...heightsIn].sort((a, b) => a - b)
+/** Inches each tower needs to travel (+up / -down) to bring the roof level at the chosen target. Unknown towers stay put. */
+export function corrections(heightsIn: number[], target: LevelTarget, known?: boolean[]): number[] {
+  const vals = heightsIn.filter((_, i) => !known || known[i])
+  if (!vals.length) return heightsIn.map(() => 0)
+  const sorted = [...vals].sort((a, b) => a - b)
   const mid = sorted.length >> 1
   const goal =
     // The median moves the fewest winches the least: one stray tower comes back to the pack.
     target === 'median' ? (sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2)
-    : target === 'high' ? Math.max(...heightsIn)
-    : target === 'low' ? Math.min(...heightsIn)
-    : heightsIn.reduce((s, h) => s + h, 0) / heightsIn.length
-  return heightsIn.map((h) => goal - h)
+    : target === 'high' ? sorted[sorted.length - 1]
+    : target === 'low' ? sorted[0]
+    : vals.reduce((s, h) => s + h, 0) / vals.length
+  return heightsIn.map((h, i) => (!known || known[i] ? goal - h : 0))
 }

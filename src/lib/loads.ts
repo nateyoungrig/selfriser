@@ -1,11 +1,11 @@
-import type { Rig } from '../rigs/types'
+import type { Rig } from '../model/types'
 import { shapeFunctions } from './surface'
 
 export interface LoadOverrides {
   memberPlf?: Record<string, number>
   areaPsf?: Record<string, number>
   pointLbs?: Record<string, number>
-  /** Per tower id, lb. Wins over everything else. */
+  /** Per tower id, lb. Wins over everything else, then each tower's own loadLb. */
   towerLb?: Record<string, number>
   /** undefined = use the rig's band, null = band off. */
   loadBandKips?: [number, number] | null
@@ -62,7 +62,7 @@ export function towerLoads(rig: Rig, o: LoadOverrides = {}): LoadReport {
     towerLb = estimatedLb.map((v) => (hi - lo < 1e-6 ? (bandLo + bandHi) / 2 : bandLo + ((v - lo) / (hi - lo)) * (bandHi - bandLo)))
   }
   rig.towers.forEach((t, i) => {
-    const forced = o.towerLb?.[t.id]
+    const forced = o.towerLb?.[t.id] ?? t.loadLb
     if (forced !== undefined && Number.isFinite(forced)) towerLb[i] = forced
   })
   return { towerLb, estimatedLb, totalLb: towerLb.reduce((s, v) => s + v, 0) }

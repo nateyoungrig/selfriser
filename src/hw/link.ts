@@ -1,17 +1,16 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { displayHeights, effectiveRig, useStore } from '../store'
-import { formatDeltaCompact } from '../lib/units'
-import { alarmPair } from './interlock'
-import { armAlarm, soundAlarm } from './alarm'
+import { armAlarm } from './alarm'
 import { linkQuality, prune } from './signal'
-import { recordSample } from '../recorder'
-import type { Switch } from '../lib/sim'
 import { decode, encode, lineSplitter, type Command, type HubEvent, type HubStatus, type TowerState } from './protocol'
 
-// The link to the scale model's hub. One connection at a time, over USB (Web Serial) or Wi-Fi
-// (WebSocket). Telemetry lands in a plain map as it arrives and is pushed to the UI and the lift
-// session ten times a second, so a chatty radio can't flood React.
+// The link to the laser hub. One connection at a time, over USB (Web Serial) or Wi-Fi (WebSocket).
+// Telemetry lands in a plain map as it arrives and is pushed to the UI ten times a second, so a chatty
+// radio can't flood React. This module knows nothing about stages or screens: towers are the numbers
+// set on their controllers, and whoever cares subscribes with onTick.
+//
+// Motion is shut by default. No RUN or GOTO leaves the app unless the motion gate says so, and only
+// the Lab ever opens it, for a bench model whose design allows it.
 
 export interface LiveTower {
   h: number
@@ -31,32 +30,29 @@ export interface LiveTower {
 
 export type LinkStatus = 'off' | 'connecting' | 'live'
 
-interface HwState {
+interface LinkState {
   status: LinkStatus
   via: 'usb' | 'wifi' | null
   error: string | null
   hub: HubStatus | null
   /** Snapshot of the latest report per tower number, refreshed at 10 Hz. */
   towers: Record<number, LiveTower>
-  /** Why the last run was stopped by the app, shown until the next run. */
+  /** Why the app refused or stopped something, shown until dismissed. */
   notice: string | null
   log: string[]
-  /**
-   * Driving the model: stop a master run when neighbours with live lasers reach the stop tolerance and
-   * are getting worse. Monitor only: sound the alarm when they reach it.
-   */
-  interlock: boolean
-  /** Monitor only on the model too (full-size rigs always are): the app never sends a motor command. */
+  /** Monitoring: sound the alarm at the stop tolerance. Driving a bench model: the interlock. */
+  guard: boolean
+  /** Lab: keep the bench model monitor only too, to rehearse the field workflow. */
   monitor: boolean
   /** A pair is at the stop tolerance right now (monitor alarm). */
   alarm: string | null
   wsUrl: string
 }
 
-export const useHw = create<HwState>()(
+export const useLink = create<LinkState>()(
   persist(
-    (): HwState => ({ status: 'off', via: null, error: null, hub: null, towers: {}, notice: null, log: [], interlock: true, monitor: false, alarm: null, wsUrl: 'ws://selfriser-hub.local:81' }),
-    { name: 'selfriser-hw', partialize: (s) => ({ interlock: s.interlock, monitor: s.monitor, wsUrl: s.wsUrl }) },
+    (): LinkState => ({ status: 'off', via: null, error: null, hub: null, towers: {}, notice: null, log: [], guard: true, monitor: false, alarm: null, wsUrl: 'ws://selfriser-hub.local:81' }),
+    { name: 'selfriser-link', partialize: (s) => ({ guard: s.guard, monitor: s.monitor, wsUrl: s.wsUrl }) },
   ),
 )
 
@@ -76,16 +72,30 @@ const arrivals = new Map<number, number[]>()
 const firstSeen = new Map<number, number>()
 let lastRunSent = 0
 
-export const hwLive = () => useHw.getState().status === 'live' && transport !== null
+export const linkLive = () => useLink.getState().status === 'live' && transport !== null
+
+let motionGate: () => boolean = () => false
+/** The Lab hands in its rule for when the app may drive motors. Nobody else calls this. */
+export function setMotionGate(gate: () => boolean) {
+  motionGate = gate
+}
+
+/** Any tower built monitor only (no motor outputs) makes the whole link monitor only. */
+const monitorTowerHeard = (now = Date.now()) => [...reports.values()].some((r) => r.mon && now - r.at < STALE_MS)
+
+/** True only when the app may send RUN / GOTO right now. */
+export function motionAllowed(): boolean {
+  return motionGate() && !useLink.getState().monitor && !monitorTowerHeard()
+}
 
 export function send(cmd: Command) {
-  // Belt and braces: in monitor mode no motion command leaves the app, whoever asks.
-  if ((cmd.t === 'run' || cmd.t === 'goto') && monitorMode()) return
+  // Belt and braces: whoever asks, no motion command leaves the app unless motion is allowed.
+  if ((cmd.t === 'run' || cmd.t === 'goto') && !motionAllowed()) return
   transport?.write(encode(cmd))
 }
 
-/** One frame of a held run. Call every animation frame; it throttles itself. */
-export function sendRun(dirs: Switch[]) {
+/** One frame of a held run, directions indexed by tower number - 1. Call every animation frame; it throttles itself. */
+export function sendRun(dirs: (1 | 0 | -1)[]) {
   const now = performance.now()
   if (now - lastRunSent < RUN_EVERY_MS) return
   lastRunSent = now
@@ -97,32 +107,26 @@ export function sendStop() {
   send({ t: 'stop' })
 }
 
-/** Tower number for rig tower index i. */
-export const towerNumber = (i: number) => i + 1
-
-/** Report for rig tower index i, if it is recent and the laser is reading. */
-export function freshReport(i: number, now = Date.now()): LiveTower | null {
-  const r = reports.get(towerNumber(i))
+/** Latest report from tower number n, if it is recent and its laser is reading. */
+export function freshReport(n: number, now = Date.now()): LiveTower | null {
+  const r = reports.get(n)
   return r && now - r.at < STALE_MS && r.s !== 'nosensor' ? r : null
 }
 
-export const liveMask = (n: number, now = Date.now()) => Array.from({ length: n }, (_, i) => freshReport(i, now) !== null)
+/** Latest report from tower number n however old (the UI shows how old). */
+export const lastReport = (n: number): LiveTower | null => reports.get(n) ?? null
 
-/**
- * Monitor only: the app measures and never sends RUN / GOTO. Always on a full-size rig, on the model
- * when switched on in LINK, and whenever a tower reports it was built without motor outputs.
- */
-export function monitorMode(): boolean {
-  if (!activeRig().hardwareControl || useHw.getState().monitor) return true
-  return [...reports.values()].some((r) => r.mon && Date.now() - r.at < STALE_MS)
+const tickers = new Set<(now: number) => void>()
+/** Called ten times a second while linked, after the snapshot is refreshed. Returns an unsubscribe. */
+export function onTick(fn: (now: number) => void): () => void {
+  tickers.add(fn)
+  return () => tickers.delete(fn)
 }
-
-/** The same, for components: re-renders on the 10 Hz snapshot. */
-export function useMonitorMode(): boolean {
-  const rigControl = useStore((s) => !!effectiveRig(s.rigId, s.settings[s.rigId]).hardwareControl)
-  const monitor = useHw((s) => s.monitor)
-  const monTower = useHw((s) => Object.values(s.towers).some((r) => r.mon && Date.now() - r.at < STALE_MS))
-  return !rigControl || monitor || monTower
+const attachers = new Set<() => void>()
+/** Called once each time a hub links (to push limits and the like). */
+export function onAttach(fn: () => void): () => void {
+  attachers.add(fn)
+  return () => attachers.delete(fn)
 }
 
 function onEvent(e: HubEvent) {
@@ -134,81 +138,37 @@ function onEvent(e: HubEvent) {
     list.push(now)
     arrivals.set(e.n, prune(list, now))
   } else if (e.t === 'hub') {
-    useHw.setState({ hub: e })
+    useLink.setState({ hub: e })
   } else {
-    useHw.setState((s) => ({ log: [...s.log, e.m].slice(-30) }))
+    useLink.setState((s) => ({ log: [...s.log, e.m].slice(-30) }))
   }
-}
-
-const activeRig = () => {
-  const st = useStore.getState()
-  return effectiveRig(st.rigId, st.settings[st.rigId])
-}
-
-/** Keep the towers' top soft limit on the rig's max trim. */
-function pushLimits() {
-  send({ t: 'cfg', n: 0, max: activeRig().maxTrimFt * 12 })
 }
 
 let pump: number | null = null
-let unsubscribe: (() => void) | null = null
-let lastBeep = 0
-
-/** Monitor only: keep the alarm in step with the lasers, and beep every few seconds while it holds. */
-function checkAlarm(now: number) {
-  const st = useStore.getState()
-  const session = st.sessions[st.rigId]
-  const rig = activeRig()
-  const trip = monitorMode() && useHw.getState().interlock && session ? alarmPair(rig, displayHeights(session), liveMask(rig.towers.length, now)) : null
-  if (!trip) {
-    if (useHw.getState().alarm) useHw.setState({ alarm: null })
-    return
-  }
-  const label = (id: string) => rig.towers.find((t) => t.id === id)?.label ?? id
-  const text = `STOP: ${label(trip.a)}-${label(trip.b)} are ${formatDeltaCompact(Math.abs(trip.diffIn)).replace('+', '')} apart`
-  if (useHw.getState().alarm !== text) useHw.setState({ alarm: text })
-  if (now - lastBeep > 3000) {
-    lastBeep = now
-    soundAlarm()
-  }
-}
 
 function attached(t: Transport, via: 'usb' | 'wifi') {
   transport = t
   reports.clear()
   arrivals.clear()
   firstSeen.clear()
-  useHw.setState({ status: 'live', via, error: null, hub: null, towers: {}, notice: null })
+  useLink.setState({ status: 'live', via, error: null, hub: null, towers: {}, notice: null })
   send({ t: 'stop' })
-  pushLimits()
-  let lastMax = activeRig().maxTrimFt
-  unsubscribe = useStore.subscribe(() => {
-    const max = activeRig().maxTrimFt
-    if (max !== lastMax) { lastMax = max; pushLimits() }
-  })
+  for (const fn of attachers) fn()
   pump = window.setInterval(() => {
     const now = Date.now()
-    useHw.setState({
+    useLink.setState({
       towers: Object.fromEntries([...reports].map(([n, r]) => [n, { ...r, sig: linkQuality(prune(arrivals.get(n) ?? [], now), now, firstSeen.get(n) ?? now) }])),
     })
-    const rig = activeRig()
-    const live = rig.towers.map((_, i) => freshReport(i, now)?.h ?? null)
-    useStore.getState().setLive(live)
-    recordSample(useStore.getState().rigId, live, now)
-    checkAlarm(now)
+    for (const fn of tickers) fn(now)
   }, 100)
 }
 
 function detached(error: string | null) {
   if (pump !== null) clearInterval(pump)
   pump = null
-  unsubscribe?.()
-  unsubscribe = null
   transport = null
-  reports.clear()
-  arrivals.clear()
-  firstSeen.clear()
-  useHw.setState({ status: 'off', via: null, error, hub: null, towers: {}, alarm: null })
+  useLink.setState({ status: 'off', via: null, error, hub: null, alarm: null })
+  for (const fn of tickers) fn(Date.now())
 }
 
 export async function disconnect() {
@@ -227,17 +187,17 @@ export const hasWebSerial = () => typeof navigator !== 'undefined' && 'serial' i
 export async function connectUsb() {
   armAlarm()
   if (!hasWebSerial()) {
-    useHw.setState({ error: 'This browser has no Web Serial. Use Chrome or Edge on a computer or Android, or the Wi-Fi hub.' })
+    useLink.setState({ error: 'This browser has no Web Serial. Use Chrome or Edge on a computer or Android, or the Wi-Fi hub.' })
     return
   }
   await disconnect()
-  useHw.setState({ status: 'connecting', error: null })
+  useLink.setState({ status: 'connecting', error: null })
   let port: SerialPort
   try {
     port = await navigator.serial.requestPort()
     await port.open({ baudRate: 115200 })
   } catch (err) {
-    useHw.setState({ status: 'off', error: (err as DOMException)?.name === 'NotFoundError' ? null : message(err) })
+    useLink.setState({ status: 'off', error: (err as DOMException)?.name === 'NotFoundError' ? null : message(err) })
     return
   }
   const reader = port.readable!.getReader()
@@ -274,13 +234,13 @@ export async function connectUsb() {
 export async function connectWifi(url: string) {
   armAlarm()
   await disconnect()
-  useHw.setState({ status: 'connecting', error: null, wsUrl: url })
+  useLink.setState({ status: 'connecting', error: null, wsUrl: url })
   let ws: WebSocket
   try {
     ws = new WebSocket(url)
   } catch (err) {
     const https = location.protocol === 'https:' && url.startsWith('ws:')
-    useHw.setState({ status: 'off', error: https ? 'This page is on https, so the browser blocks ws://. Open the app from npm run dev (http) on the same Wi-Fi, or use USB.' : message(err) })
+    useLink.setState({ status: 'off', error: https ? 'This page is on https, so the browser blocks ws://. Open the app from npm run dev (http) on the same Wi-Fi, or use USB.' : message(err) })
     return
   }
   const split = lineSplitter((line) => { const e = decode(line); if (e) onEvent(e) })
@@ -292,6 +252,9 @@ export async function connectWifi(url: string) {
   ws.onmessage = (m) => split(String(m.data) + '\n')
   ws.onclose = () => {
     if (t && transport === t) detached('Wi-Fi hub disconnected')
-    else if (!t) useHw.setState({ status: 'off', error: `Could not reach ${url}` })
+    else if (!t) useLink.setState({ status: 'off', error: `Could not reach ${url}` })
   }
 }
+
+/** Test hook: feed a report in as if it came off the radio. */
+export const _injectForTest = (e: HubEvent) => onEvent(e)

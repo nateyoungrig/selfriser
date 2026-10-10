@@ -7,7 +7,7 @@
 //   node hardware/fake-hub.mjs 12 8181 --monitor     12 full-size monitor-only towers (EDCO)
 //   ... --hide 7                                     tower 7 out of the hub's sight, relayed by a neighbour
 //
-// Then `npm run dev`, open the app over http, LINK -> CONNECT WI-FI HUB with ws://localhost:8181.
+// Then `npm run dev`, open the app over http, tap the lasers pill -> CONNECT WI-FI HUB with ws://localhost:8181.
 // Model towers run at their own speeds (heavier corners are slower), with laser noise, the 400 ms
 // deadman, soft limits and GOTO, like the firmware. Monitor towers ignore the app, like the
 // monitor-only firmware: a pretend crew runs a lift on the hoist controls, 16 fpm with each tower a

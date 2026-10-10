@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edcoStage2 as rig } from '../rigs/edco-stage2'
+import { edcoStage2 as rig } from '../model/examples/edco-stage2'
 import { analyzeLevel, corrections } from './level'
 
 const flat = (h: number) => rig.towers.map(() => h)
@@ -51,8 +51,8 @@ describe('analyzeLevel', () => {
 
 describe('other rigs', () => {
   it("Zedd's Dead is a 4-tower box, Niteharts a 14-tower grid with a short upstage row", async () => {
-    const { zeddsDead } = await import('../rigs/zedds-dead')
-    const { niteharts } = await import('../rigs/niteharts')
+    const { zeddsDead } = await import('../model/examples/zedds-dead')
+    const { niteharts } = await import('../model/examples/niteharts')
     expect(zeddsDead.towers).toHaveLength(4)
     expect(zeddsDead.adjacency).toHaveLength(4)
     expect(niteharts.towers).toHaveLength(14)
@@ -60,5 +60,20 @@ describe('other rigs', () => {
     expect(niteharts.adjacency).toHaveLength(19)
     expect(niteharts.towers.filter((t) => t.motors === 2).map((t) => t.id)).toEqual(['DS3', 'DS4', 'US3', 'US4'])
     expect(niteharts.towers.reduce((s, t) => s + (t.motors ?? 1), 0)).toBe(18)
+  })
+})
+
+describe('towers without a height', () => {
+  it('stay out of the average and every pair', () => {
+    const h = flat(100)
+    const known = rig.towers.map(() => true)
+    const i = rig.towers.findIndex((t) => t.id === 'DS3')
+    h[i] = 0
+    known[i] = false
+    const r = analyzeLevel(rig, h, rig.tolerance, known)
+    expect(r.meanIn).toBe(100)
+    expect(r.status).toBe('ok')
+    expect(r.pairs.some((p) => p.a === 'DS3' || p.b === 'DS3')).toBe(false)
+    expect(corrections(h, 'median', known)[i]).toBe(0)
   })
 })

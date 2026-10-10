@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edcoStage2 as rig } from '../rigs/edco-stage2'
+import { edcoStage2 as rig } from '../model/examples/edco-stage2'
 import { coupledLoads, discretizeLoads, towerLoads } from './loads'
 import { shapeFunctions } from './surface'
 

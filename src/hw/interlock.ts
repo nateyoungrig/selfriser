@@ -1,4 +1,4 @@
-import type { Rig } from '../rigs/types'
+import type { Rig } from '../model/types'
 
 export interface Trip {
   a: string

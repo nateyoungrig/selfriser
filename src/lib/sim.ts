@@ -1,4 +1,4 @@
-import type { Rig } from '../rigs/types'
+import type { Rig } from '../model/types'
 import { analyzeLevel } from './level'
 import { coupledLoads } from './loads'
 import { winchSpeed, type Direction, type WinchReadout } from './winch'
@@ -125,4 +125,35 @@ export function calibrate(
     if (r === null) return c
     return Math.min(1.15, Math.max(0.85, c * (1 + gain * (r / norm - 1))))
   })
+}
+
+/**
+ * Learn per-tower speed factors from a recorded real lift: laser heights over time, every tower
+ * reading. Over each step where the whole roof moved one way together (a run on the paddle, not a
+ * bump), every tower's travel is compared with the travel the model expects for it at those
+ * heights. Only relative speed is learned. Null when the recording holds less than minTravelIn of
+ * runs to learn from.
+ */
+export function learnFromSamples(model: SimModel, samples: (number | null)[][], minTravelIn = 12): number[] | null {
+  const n = model.rig.towers.length
+  const base = { ...model, calibration: model.rig.towers.map(() => 1) }
+  const measured = Array(n).fill(0), expected = Array(n).fill(0)
+  let travel = 0
+  for (let k = 1; k < samples.length; k++) {
+    const a = samples[k - 1], b = samples[k]
+    if (a.length !== n || b.length !== n || a.some((v) => v === null) || b.some((v) => v === null)) continue
+    const d = b.map((v, i) => v! - a[i]!)
+    const m = mean(d)
+    // Idle, or a bump / mixed directions: nothing to say about how the towers track each other.
+    if (Math.abs(m) < 0.25 || d.some((x) => x * Math.sign(m) < 0.25 * Math.abs(m))) continue
+    const dir: Direction = m > 0 ? 1 : -1
+    const fpm = readouts(base, a as number[], dir).map((r) => r.roofFpm)
+    const mf = mean(fpm)
+    d.forEach((x, i) => { measured[i] += Math.abs(x); expected[i] += (Math.abs(m) * fpm[i]) / mf })
+    travel += Math.abs(m)
+  }
+  if (travel < minTravelIn) return null
+  const ratio = measured.map((v, i) => v / expected[i])
+  const norm = mean(ratio)
+  return ratio.map((r) => Math.min(1.15, Math.max(0.85, r / norm)))
 }
