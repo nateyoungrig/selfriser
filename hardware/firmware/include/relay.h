@@ -21,7 +21,7 @@ constexpr uint32_t MAX_WAIT_MS = 30;
 constexpr int SLOTS = 4;
 constexpr int MAX_BYTES = 64;
 
-inline uint16_t bit(uint8_t tower) { return tower >= 1 && tower <= 16 ? (uint16_t)(1u << (tower - 1)) : 0; }
+inline uint16_t towerBit(uint8_t tower) { return tower >= 1 && tower <= 16 ? (uint16_t)(1u << (tower - 1)) : 0; }
 
 /** Tower side: which neighbours' reports to repeat, and when. */
 class Relayer {
@@ -37,7 +37,7 @@ class Relayer {
   bool shouldRelay(uint8_t self, uint8_t from, uint32_t now) const {
     if (!self || !from || from == self || !heardBeacon_) return false;
     if (now - beaconMs_ > BEACON_FRESH_MS) return false;  // I can't hear the hub myself
-    return (direct_ & bit(self)) && (missing_ & bit(from));
+    return (direct_ & towerBit(self)) && (missing_ & towerBit(from));
   }
 
   /** Queue a repeat of `len` bytes after a random wait (rnd: any random number). */

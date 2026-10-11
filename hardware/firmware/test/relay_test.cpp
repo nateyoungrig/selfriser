@@ -9,9 +9,9 @@ int main() {
   DirectMap hub;
   hub.heard(1, 0, 1000); hub.heard(2, 0, 1000); hub.heard(4, 0, 1000); hub.heard(3, 4, 1000);  // 3 only via 4
   uint16_t direct = hub.direct(1100), missing = hub.missing(1100);
-  CHECK(direct == (bit(1) | bit(2) | bit(4)));
-  CHECK(missing & bit(3));
-  CHECK(!(missing & bit(1)));
+  CHECK(direct == (towerBit(1) | towerBit(2) | towerBit(4)));
+  CHECK(missing & towerBit(3));
+  CHECK(!(missing & towerBit(1)));
   CHECK(hub.direct(1000 + DIRECT_MS + 1) == 0);  // stale
 
   // Tower 4 hears the beacon, then tower 3's report: relay. Tower 4 won't relay tower 1 (hub hears it).
