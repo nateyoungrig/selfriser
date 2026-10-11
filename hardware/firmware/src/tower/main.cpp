@@ -85,6 +85,7 @@ Preferences prefs;
 #if defined(SENSOR_SEN0366)
 sen0366::Parser laser;
 uint32_t lastLaserByteMs = 0;
+bool rawDump = false;  // console "raw": print the laser's bytes in hex, one frame per line
 #elif defined(SENSOR_LIDARLITE)
 lidarlite::Reader lidar;
 uint32_t lastLidarTryMs = 0;
@@ -257,7 +258,9 @@ void readSensor() {
   sen0366::Reading r;
   while (Serial1.available()) {
     lastLaserByteMs = millis();
-    if (!laser.feed(Serial1.read(), r)) continue;
+    uint8_t b = Serial1.read();
+    if (rawDump) Serial.printf(b == 0x80 ? "\n%02X " : "%02X ", b);
+    if (!laser.feed(b, r)) continue;
     rangeStatus = r.ok ? 0 : 1;  // 1 = ERR: no return (out of range, bad target, sun)
     if (r.ok) acceptReading(r.mm);
   }
@@ -572,6 +575,13 @@ void console() {
       if (sensorOk) sensor.setROISize(cfg.roi, cfg.roi);
 #endif
     }
+#if defined(SENSOR_SEN0366)
+    else if (cmd == "raw") {
+      rawDump = !rawDump;
+      Serial.printf("\nraw laser bytes %s\n", rawDump ? "on (type raw again to stop)" : "off");
+      continue;
+    }
+#endif
 #ifdef LASER_LOOPBACK
     else if (cmd == "sim") {
       simMm = arg == "sweep" ? -1 : max(0L, (long)arg.toInt());
@@ -601,7 +611,7 @@ void console() {
       printInfo();
       continue;
     } else {
-      Serial.println("commands: info | tower <1-16> | zero | up | down | stop | invert | reverse | roi <4-16> | motors <1|2> | duty <%> | minduty <%> | max <in> | net <id>");
+      Serial.println("commands: info | tower <1-16> | zero | up | down | stop | invert | reverse | roi <4-16> | raw | motors <1|2> | duty <%> | minduty <%> | max <in> | net <id>");
       continue;
     }
     saveSettings();
