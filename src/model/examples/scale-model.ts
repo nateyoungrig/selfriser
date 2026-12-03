@@ -3,7 +3,7 @@ import { gridAdjacency } from '../geometry'
 
 // The tabletop scale model (Lab): a wooden frame on four legs, each lifted by a small gearmotor spooling
 // line over a pulley at the top of its leg, with a laser under every sleeve and a controller per
-// tower (hardware/README.md). A four-tower box like a small full-size roof, so everything learned on it carries over.
+// tower (hardware/README.md). Same layout as Zedd's Dead, so everything learned on it carries over.
 // Dimensions are the model's own, in feet like every other rig; change them to what you build.
 // Anything marked ASSUMED is a starting guess to be corrected under Lab → Sim settings once the model runs.
 
@@ -20,7 +20,7 @@ const ROOF_Y0 = US_Y - IN
 const ROOF_Y1 = DS_Y + IN
 const MID_X = (SR_X + SL_X) / 2
 
-// Numbered like a full-size roof: 1-2 downstage SR -> SL, 3-4 upstage. The tower number is also what
+// Numbered like Zedd's Dead: 1-2 downstage SR -> SL, 3-4 upstage. The tower number is also what
 // each controller is set to ("tower 1" on its console).
 const towers: Tower[] = [
   tower('DS1', '1', SR_X, DS_Y), tower('DS2', '2', SL_X, DS_Y),
@@ -87,7 +87,7 @@ export const scaleModel: Rig = {
   towerHeightFt: 3,
   maxTrimFt: 30 * IN,
   bumpIn: 0.125,
-  // Scaled from the full-size 3" / 6" by roughly 1:24, the frame against a 50' x 40' four-tower roof.
+  // Scaled from the full-size 3" / 6" by roughly the 1:24 the frame is to Zedd's Dead.
   tolerance: { warnIn: 0.25, stopIn: 0.5 },
   displayDenom: 8,
   hardwareControl: true,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { demoRoof as rig } from '../model/examples/demo-roof'
+import { edcoStage2 as rig } from '../model/examples/edco-stage2'
 import { analyzeLevel, corrections } from './level'
 
 const flat = (h: number) => rig.towers.map(() => h)
@@ -46,6 +46,20 @@ describe('analyzeLevel', () => {
     expect(corrections(h, 'low')).toEqual([0, -2, -4])
     expect(corrections(h, 'mean')).toEqual([2, 0, -2])
     expect(corrections([20, 20, 20, 27, 16, 20], 'median')).toEqual([0, 0, 0, -7, 4, 0])
+  })
+})
+
+describe('other rigs', () => {
+  it("Zedd's Dead is a 4-tower box, Niteharts a 14-tower grid with a short upstage row", async () => {
+    const { zeddsDead } = await import('../model/examples/zedds-dead')
+    const { niteharts } = await import('../model/examples/niteharts')
+    expect(zeddsDead.towers).toHaveLength(4)
+    expect(zeddsDead.adjacency).toHaveLength(4)
+    expect(niteharts.towers).toHaveLength(14)
+    // 6 + 6 + 2 towers: 5 + 5 + 1 along the rows, 6 + 2 across = 19 neighbor pairs.
+    expect(niteharts.adjacency).toHaveLength(19)
+    expect(niteharts.towers.filter((t) => t.motors === 2).map((t) => t.id)).toEqual(['DS3', 'DS4', 'US3', 'US4'])
+    expect(niteharts.towers.reduce((s, t) => s + (t.motors ?? 1), 0)).toBe(18)
   })
 })
 

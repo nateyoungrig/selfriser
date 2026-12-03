@@ -4,7 +4,7 @@
 //
 //   node hardware/fake-hub.mjs                       ws://localhost:8181, 4 model towers
 //   node hardware/fake-hub.mjs 12 8181               12 towers
-//   node hardware/fake-hub.mjs 12 8181 --monitor     12 full-size monitor-only towers (demo roof)
+//   node hardware/fake-hub.mjs 12 8181 --monitor     12 full-size monitor-only towers (EDCO)
 //   ... --hide 7                                     tower 7 out of the hub's sight, relayed by a neighbour
 //
 // Then `npm run dev`, open the app over http, tap the lasers pill -> CONNECT WI-FI HUB with ws://localhost:8181.

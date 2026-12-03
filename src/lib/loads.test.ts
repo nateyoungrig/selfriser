@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { demoRoof as rig } from '../model/examples/demo-roof'
+import { edcoStage2 as rig } from '../model/examples/edco-stage2'
 import { coupledLoads, discretizeLoads, towerLoads } from './loads'
 import { shapeFunctions } from './surface'
 
@@ -7,7 +7,7 @@ const idx = (id: string) => rig.towers.findIndex((t) => t.id === id)
 
 describe('shapeFunctions', () => {
   it('keeps force and moment equilibrium anywhere, including the cantilevers', () => {
-    for (const [x, y] of [[0, -5], [120, 20], [240, 66], [60, 50], [90, 62]]) {
+    for (const [x, y] of [[0, -5], [130, 25], [258.75, 75.8], [60.8, 50.8], [90, 70]]) {
       const phi = shapeFunctions(rig.towers, x, y)
       expect(phi.reduce((s, f) => s + f, 0)).toBeCloseTo(1, 9)
       expect(phi.reduce((s, f, i) => s + f * rig.towers[i].x, 0)).toBeCloseTo(x, 5)

@@ -65,7 +65,7 @@ get out of level, just like a sleeve block racking on a real tower.
 ```
 
 - **Line:** from the spool, up over the head pulley, down to the eye on the sleeve (one part of line). For
-  two parts like full-size pulley winches, dead-end the line at the top, run it down around a pulley on the
+  two parts like the EDCO pulley winches, dead-end the line at the top, run it down around a pulley on the
   sleeve and back up; set *Parts of line* to 2 in the Lab's Sim settings.
 - **Laser:** looking down at a flat, matte, light-coloured target (paper on the base plate is ideal). It needs
   at least 4 cm to the target with the frame on the deck. Distance grows as the roof rises, like a laser on
@@ -146,7 +146,7 @@ a laptop on the same Wi-Fi with `npm run dev` and open `http://<laptop>:5173` on
 ```
 npm run fake-hub          # 4 pretend towers on ws://localhost:8181
 npm run dev
-npm run fake-hub -- 12 8181 --monitor   # or 12 full-size monitor-only towers for the demo roof
+npm run fake-hub -- 12 8181 --monitor   # or 12 full-size monitor-only towers for EDC Orlando Stage 2
 ```
 
 Open `http://localhost:5173`, pick **Scale model**, Menu → **Lab**, lasers pill → **CONNECT WI-FI HUB** with `ws://localhost:8181`. The pretend
@@ -249,7 +249,7 @@ flashing, the long-range radio, the hub, the app's Tower lasers page, and how fa
    **reading**, with a distance that sweeps between 1 m and 10 m every two minutes (`sim 3000` pins it at
    3 m, `sim sweep` goes back). Those frames go through the same parser the SEN0366's will.
 5. **App:** in the repo, `npm install` then `npm run dev`, and open `http://localhost:5173` in **Chrome or
-   Edge**. Plug the hub into the computer and the tower into a power bank. Pick **Demo roof - 12 towers** in the stage
+   Edge**. Plug the hub into the computer and the tower into a power bank. Pick **EDC Orlando - Stage 2** in the stage
    picker (any full-size stage is monitor only), lasers pill → **CONNECT USB HUB**, pick the hub's port. Tower 1 shows *ready · monitor* with a live height,
    and the tower 1 card on the main screen has the green dot. **ZERO ALL** makes the current reading 0.
 6. **Failure check:** pull the jumper. Within a couple of seconds the card says **NO LASER**. Put it back.

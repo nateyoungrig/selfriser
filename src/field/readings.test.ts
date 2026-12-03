@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { exampleDesign, scaleModel } from '../model/examples'
+import { exampleDesign, zeddsDead } from '../model/examples'
 import type { LiveTower } from '../hw/link'
 import { readTowers } from './readings'
 
-const d = exampleDesign(scaleModel, 0)
+const d = exampleDesign(zeddsDead, 0)
 const report = (h: number, at: number, extra: Partial<LiveTower> = {}): LiveTower => ({ h, mm: 0, s: 'idle', d: 0, q: 0, max: 0, mon: true, via: 0, at, ...extra })
 
 describe('readTowers', () => {

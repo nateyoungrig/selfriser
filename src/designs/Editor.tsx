@@ -353,8 +353,8 @@ function Details({ draft, change }: { draft: StageDesign; change(d: StageDesign)
     <div className="panel details">
       <h3>Stage</h3>
       <div className="fields">
-        <label className="field"><span>Name</span><input className="wide" value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Main stage - 2026" /></label>
-        <label className="field"><span>Short name (picker)</span><input className="wide" value={draft.short} onChange={(e) => set({ short: e.target.value.toUpperCase() })} placeholder="MAIN S" /></label>
+        <label className="field"><span>Name</span><input className="wide" value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="EDC Orlando - Stage 2" /></label>
+        <label className="field"><span>Short name (picker)</span><input className="wide" value={draft.short} onChange={(e) => set({ short: e.target.value.toUpperCase() })} placeholder="EDCO S2" /></label>
         <label className="field"><span>Venue</span><input className="wide" value={draft.venue ?? ''} onChange={(e) => set({ venue: e.target.value || undefined })} /></label>
       </div>
 

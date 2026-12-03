@@ -3,7 +3,6 @@ import type { StageDesign } from '../model/types'
 import { duplicateDesign, exportDesign, importDesignFile, removeDesign, restoreExamples, setActive, useLibrary } from '../model/library'
 import { useBlobUrl } from '../model/blobs'
 import { extentOf } from '../model/geometry'
-import { exampleDesigns } from '../model/examples'
 import { openEditor, openSheet } from '../app/ui'
 
 /** A small plan of the design: its drawing when it has one, towers and runs on top. */
@@ -87,7 +86,7 @@ export function DesignsSheet() {
       </div>
 
       <h3>Examples</h3>
-      <p className="hint">{exampleDesigns(0).map((d) => d.name).join(', ')} ship with the app.</p>
+      <p className="hint">EDC Orlando Stage 2, Zedd's Dead and Niteharts (measured off their drawings by hand) and the tabletop scale model ship with the app.</p>
       <div className="row">
         <button onClick={() => { const n = restoreExamples(); setMsg(n ? `Restored ${n} example${n > 1 ? 's' : ''}.` : 'Every example is already here.') }}>RESTORE EXAMPLES</button>
       </div>

@@ -3,12 +3,10 @@ import { useUi } from '../app/ui'
 import { setActive, useLibrary } from '../model/library'
 import { _injectForTest, motionAllowed, useLink } from './link'
 import '../lab/hold'
-import { exampleDesigns } from '../model/examples'
 
 // The safety rule: the app only ever drives motors in the Lab, on a design that is a bench model,
 // with the link not switched to monitor only and no tower reporting a monitor-only build.
 const byExample = (ex: string) => useLibrary.getState().designs.find((d) => d.example === ex)!.id
-const fullSize = exampleDesigns(0).filter((d) => !d.hardwareControl).map((d) => d.example!)
 
 describe('motionAllowed', () => {
   beforeEach(() => {
@@ -17,7 +15,7 @@ describe('motionAllowed', () => {
   })
 
   it('never in the field, not even for the bench model', () => {
-    for (const ex of [...fullSize, 'scale-model']) {
+    for (const ex of ['edco-stage2', 'zedds-dead', 'niteharts', 'scale-model']) {
       setActive(byExample(ex))
       expect(motionAllowed()).toBe(false)
     }
@@ -25,8 +23,7 @@ describe('motionAllowed', () => {
 
   it('never for a full-size roof, in the Lab either', () => {
     useUi.setState({ mode: 'lab' })
-    expect(fullSize.length).toBeGreaterThan(0)
-    for (const ex of fullSize) {
+    for (const ex of ['edco-stage2', 'zedds-dead', 'niteharts']) {
       setActive(byExample(ex))
       expect(motionAllowed()).toBe(false)
     }

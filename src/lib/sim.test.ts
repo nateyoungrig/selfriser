@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { demoRoof as rig } from '../model/examples/demo-roof'
+import { edcoStage2 as rig } from '../model/examples/edco-stage2'
 import { analyzeLevel } from './level'
 import { towerLoads } from './loads'
 import { allSwitches, calibrate, forecast, learnFromSamples, runTravel, step, type SimModel, type Switch } from './sim'

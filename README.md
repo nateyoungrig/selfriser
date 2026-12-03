@@ -22,10 +22,9 @@ A simulator and a tabletop bench model live behind it in the **Lab**, kept out o
 
 ## Stage designs
 
-Stage designs are data on the device, not code. A made-up 12-tower demo roof and the tabletop scale model
-ship as examples; they can be edited or removed like any other, and **RESTORE EXAMPLES** brings back removed
-ones. Real roofs measured off drawings you can't publish can live in `src/model/examples/private/`
-(gitignored): an `index.ts` there exporting `rigs: Rig[]` is seeded in place of the demo roof.
+Stage designs are data on the device, not code. Three Stage FX roofs (EDC Orlando Stage 2, Zedd's Dead,
+Niteharts) and the tabletop scale model ship as examples; they can be edited or removed like any other, and
+**RESTORE EXAMPLES** brings back removed ones.
 
 **Import a stage drawing (PDF)** from the stage picker or Stage designs. The importer doesn't try to read the
 drawing's text (Vectorworks sheets often have it outlined); it shows the sheet and you point:

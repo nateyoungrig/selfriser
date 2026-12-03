@@ -8,14 +8,14 @@ import { autoMembers, autoRoof, gridAdjacency, lineTolerance } from './geometry'
 export type LifterPreset = 'chain' | 'winch'
 
 export const LIFTERS: Record<LifterPreset, { label: string; lift: 'motor' | 'winch'; winch: WinchSpec; ropeOnDrumAtZeroFt: number }> = {
-  // 2-ton chain motor, one part of chain, 16 fpm class.
+  // 2-ton chain motor, one part of chain, 16 fpm class (Niteharts, Zedd's Dead).
   chain: {
     label: '2-ton chain motors',
     lift: 'motor',
     winch: { kind: 'hoist', lineFpmNoLoad: 16, partsOfLine: 1, ratedLinePullLb: 4000, ratedSlip: 0.04, mechEfficiency: 0.85, ratedVolts: 480, fullLoadAmps: 3.7, drumDiaIn: 0, drumWidthIn: 0, ropeDiaIn: 0 },
     ropeOnDrumAtZeroFt: 0,
   },
-  // 4-ton pulley winch on two parts of rope.
+  // 4-ton pulley winch on two parts of rope (EDCO).
   winch: {
     label: '4-ton pulley winches',
     lift: 'winch',
@@ -26,7 +26,7 @@ export const LIFTERS: Record<LifterPreset, { label: string; lift: 'motor' | 'win
 
 export const presetOf = (d: Pick<StageDesign, 'winch'>): LifterPreset => (d.winch.kind === 'hoist' ? 'chain' : 'winch')
 
-/** ASSUMED: build-up, skins and spanners at 1.5 psf over the whole outline. */
+/** ASSUMED: build-up, skins and spanners at 1.5 psf over the whole outline, like Zedd's Dead and Niteharts. */
 const AUTO_ROOF_LOAD = 'roof-auto'
 
 let counter = 0

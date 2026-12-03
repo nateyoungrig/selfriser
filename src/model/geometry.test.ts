@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { autoMembers, crewNumbering, gridAdjacency, squareUp } from './geometry'
-import { demoRoof, exampleDesign } from './examples'
+import { exampleDesigns, niteharts } from './examples'
 import { blankDesign, finishPlan, newTower } from './defaults'
 import type { Tower } from './types'
 
@@ -35,7 +35,8 @@ describe('towers tapped onto a drawing', () => {
 
 describe('designs', () => {
   it('a hand-measured example comes out of finishPlan with the same neighbours', () => {
-    expect(finishPlan(exampleDesign(demoRoof, 0)).adjacency).toEqual(demoRoof.adjacency)
+    const d = exampleDesigns(0).find((x) => x.example === niteharts.id)!
+    expect(finishPlan(d).adjacency).toEqual(niteharts.adjacency)
   })
 
   it('a new tower takes the next free laser number', () => {
